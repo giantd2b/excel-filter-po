@@ -26,7 +26,7 @@ import {
 const STATUS_TABS = ["ALL", "DRAFT", "PENDING", "APPROVED", "DEPOSITED", "REJECTED"];
 
 // where the document came from (derived by the API from externalRef / crmCustomerId)
-const ORIGIN_LABEL: Record<string, string> = { chat: "จากแชต", booking: "จองงานบุญ", attached: "ผูกภายหลัง", manual: "สร้างเอง" };
+const ORIGIN_LABEL: Record<string, string> = { chat: "จากแชต", booking: "จองงานบุญ", ai: "AI จากแชต", attached: "ผูกภายหลัง", manual: "สร้างเอง" };
 const ORIGIN_STYLE: Record<string, string> = {
   chat: "bg-emerald-100 text-emerald-700",
   booking: "bg-violet-100 text-violet-700",
@@ -410,6 +410,7 @@ export default function QuotationsPage() {
                 { value: "", label: "ทั้งหมด" },
                 { value: "chat", label: "จากแชต" },
                 { value: "booking", label: "จองงานบุญ" },
+                { value: "ai", label: "AI จากแชต" },
                 { value: "manual", label: "สร้างเอง" },
               ].map((opt) => (
                 <button

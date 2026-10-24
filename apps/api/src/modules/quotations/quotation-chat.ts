@@ -2,15 +2,17 @@
  * Where a quotation in IRIS Quotation came from, derived from the fields the CRM controls:
  *  - externalRef "CQ-…"  → general quotation an admin started from the chat panel
  *  - externalRef "TB-…"  → merit-booking quotation created from a booking
+ *  - externalRef "AQ-…"  → drafted by the AI from the chat, checked and confirmed by an admin
  *  - no externalRef but crmCustomerId → made by hand in IRIS Quotation and attached to a chat later
  *  - otherwise            → made by hand, not attributed
  */
-export type QuotationOrigin = 'chat' | 'booking' | 'attached' | 'manual';
+export type QuotationOrigin = 'chat' | 'booking' | 'ai' | 'attached' | 'manual';
 
 export function quotationOrigin(q: { externalRef?: string | null; crmCustomerId?: string | null }): QuotationOrigin {
   const ref = q.externalRef || '';
   if (ref.startsWith('CQ-')) return 'chat';
   if (ref.startsWith('TB-')) return 'booking';
+  if (ref.startsWith('AQ-')) return 'ai';
   if (q.crmCustomerId) return 'attached';
   return 'manual';
 }

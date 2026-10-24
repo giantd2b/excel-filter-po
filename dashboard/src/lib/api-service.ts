@@ -530,7 +530,7 @@ export async function getQuotationSummary(dateFrom?: string) {
 // ─── Quotations of a chat customer (IRIS Quotation is the source of truth) ─────
 
 /** chat = started from the chat panel (CQ-), booking = from a merit booking (TB-), attached = made by hand then attached, manual = made by hand */
-export type QuotationOrigin = "chat" | "booking" | "attached" | "manual";
+export type QuotationOrigin = "chat" | "booking" | "ai" | "attached" | "manual";
 
 export interface CrmQuotation {
   docNo: string;
@@ -636,6 +636,8 @@ export interface BookingAddonInfo {
   price?: number;
   /** "table" = price × tables (เครื่องดื่มโต๊ะจีน) */
   perUnit?: "table" | null;
+  /** can be bought more than once (เต็นท์) — quantity in addonQty */
+  multi?: boolean;
   /** package lines that offer the add-on */
   lines?: BookingPackageLine[];
   code?: string | null;
@@ -880,6 +882,8 @@ export interface BookingPreset {
   selfInvite?: boolean;
   selfTransport: boolean;
   addons: string[];
+  /** quantity per multi add-on (เต็นท์) bought more than once; absent = 1 */
+  addonQty?: Record<string, number>;
   note?: string;
   /** true/false fixed by sales; omitted = customer chooses */
   wantVat?: boolean | null;
@@ -903,6 +907,58 @@ export interface BookingEstimate {
 
 export async function estimateBooking(preset: BookingPreset) {
   return api.post<BookingEstimate>("/bookings/estimate", preset);
+}
+
+// ─── AI ใบเสนอราคา (AI fills the booking form from the chat, admin confirms) ─────
+
+export type AiConfidence = "sure" | "guess" | "unknown";
+export interface AiQuoteField {
+  value: any;
+  confidence: AiConfidence;
+  evidence?: string;
+}
+export interface AiQuoteQuestion {
+  field: string;
+  question: string;
+  options: { label: string; value: any }[];
+}
+export interface AiQuoteDraft {
+  draftId: string;
+  externalRef: string;
+  summary: string;
+  fields: Record<string, AiQuoteField>;
+  questions: AiQuoteQuestion[];
+  warnings: string[];
+  chatName: string;
+  chatPhone: string | null;
+}
+/** what the admin confirms: the booking preset + customer, venue and billing details */
+export interface AiQuoteInput extends BookingPreset {
+  customerName: string;
+  phone: string;
+  venue?: string;
+  floor?: string;
+  tambon?: string;
+  zip?: string;
+  billingName?: string;
+  taxId?: string;
+  billingAddress?: string;
+}
+export interface AiQuoteResult {
+  docNo: string;
+  editUrl: string;
+  publicUrl: string | null;
+  grandTotal: number;
+  reused: boolean;
+  warnings: string[];
+}
+
+export async function draftAiQuotation(customerId: string) {
+  return api.post<AiQuoteDraft>("/ai-quotation/draft", { customerId });
+}
+
+export async function createAiQuotation(draftId: string, input: AiQuoteInput) {
+  return api.post<AiQuoteResult>(`/ai-quotation/${encodeURIComponent(draftId)}/create`, input);
 }
 
 /** Unique /booking/?ref=<token> link for one chat customer. */

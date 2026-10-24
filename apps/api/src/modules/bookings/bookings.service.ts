@@ -59,7 +59,7 @@ function fmtThaiDate(iso: string): string {
   return `${days[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()]} ${d} ${months[mo - 1]} ${y + 543}`;
 }
 
-function bookingAddress(b: { venue?: string | null; tambon?: string | null; amphoe?: string | null; province?: string | null; zip?: string | null }) {
+export function bookingAddress(b: { venue?: string | null; tambon?: string | null; amphoe?: string | null; province?: string | null; zip?: string | null }) {
   const bkk = b.province === 'กรุงเทพฯ';
   const p: string[] = [];
   if (b.venue) p.push(b.venue);
@@ -68,6 +68,46 @@ function bookingAddress(b: { venue?: string | null; tambon?: string | null; amph
   if (b.province) p.push('จ.' + b.province);
   if (b.zip) p.push(b.zip);
   return p.join(' ');
+}
+
+/** A booking-shaped order a quotation is built from: a stored Booking row, or an AI-drafted quote. */
+export interface QuotationSource {
+  externalRef: string;
+  internalNotes: string[];
+  packageId: string;
+  foodMode: string;
+  guests: number;
+  tables: number;
+  monks: number;
+  dishCount?: number | null;
+  selfInvite?: boolean;
+  selfTransport: boolean;
+  addons: string[];
+  addonQty?: Record<string, number> | null;
+  travelFee?: number | null;
+  travelArea?: string | null;
+  occasion: string;
+  eventDate: string;
+  timeSlot: string;
+  venue?: string | null;
+  floor?: string | null;
+  tambon?: string | null;
+  amphoe?: string | null;
+  province?: string | null;
+  zip?: string | null;
+  customerName: string;
+  phone: string;
+  customerAddress?: string | null;
+  billingName?: string | null;
+  taxId?: string | null;
+  wantVat?: boolean | null;
+  depositAmount?: number | null;
+  depositManual?: boolean;
+  customerId?: string | null;
+  channel?: string | null;
+  chatCustomerName?: string | null;
+  salesId?: string | null;
+  salesName?: string | null;
 }
 
 @Injectable()
@@ -145,7 +185,7 @@ export class BookingsService {
         menuParts: menuParts(p.id),
         smallOrder: p.smallOrder ?? null,
       })),
-      addons: BOOKING_ADDONS.map((a) => ({ id: a.id, label: a.label, price: a.price, perUnit: a.perUnit ?? null, lines: a.lines, code: config.addons[a.id] || null })),
+      addons: BOOKING_ADDONS.map((a) => ({ id: a.id, label: a.label, price: a.price, perUnit: a.perUnit ?? null, multi: !!a.multi, lines: a.lines, code: config.addons[a.id] || null })),
       // monk counts + their live discounts, so no client has to hardcode "5 รูป (ลด 1,500)"
       monkOptions: MONK_OPTIONS.map((o) => ({ monks: o.monks, note: o.note ?? null, discount: monkDiscountFor(o.monks, pricing) })),
       monkTransportOptions: MONK_TRANSPORT_OPTIONS,
@@ -255,13 +295,11 @@ export class BookingsService {
   }
 
   /**
-   * Create (or fetch the already-created) quotation for a booking in flowaccount-app.
-   * The booking code is used as externalRef, so calling twice never duplicates.
+   * flowaccount-app quotation payload for a booking-shaped order: lines from the package recipe
+   * (fixed against the live catalog), the resolved remark text, customer and CRM attribution.
+   * Used for stored bookings and for AI-drafted quotations that never become a booking.
    */
-  async createQuotation(id: string) {
-    const b = await this.prisma.booking.findUnique({ where: { id } });
-    if (!b) throw new NotFoundException('Booking not found');
-
+  async buildQuotationPayload(b: QuotationSource) {
     const [config, pricing] = await Promise.all([this.getRecipeConfig(), this.getPricing()]);
     const built = buildFaItems(
       {
@@ -274,7 +312,7 @@ export class BookingsService {
         selfInvite: b.selfInvite,
         selfTransport: b.selfTransport,
         addons: b.addons,
-        addonQty: (b.addonQty as Record<string, number> | null) ?? null,
+        addonQty: b.addonQty ?? null,
         travelFee: b.travelFee || 0,
         travelArea: b.travelArea || travelAreaLabel(b.amphoe, b.province) || undefined,
       },
@@ -316,19 +354,6 @@ export class BookingsService {
     }
 
     const attributed = !!b.customerId;
-    const notes = [
-      b.note ? `หมายเหตุลูกค้า: ${b.note}` : '',
-      b.budget ? `งบประมาณ: ${b.budget}` : '',
-      `${b.source === 'chat_link' ? 'จองผ่านลิงก์จากแชต' : 'จองผ่านหน้าเว็บ'} ${b.code} · ราคาประเมิน ${b.estimatedTotal.toLocaleString('th-TH')} บาท`,
-      `สถานที่จัดงาน: ${bookingAddress(b) || '-'}${b.floor ? ` · ${b.floor}` : ''}`,
-      b.travelFee ? `ค่าเดินทาง: ${b.travelArea || '-'} ${b.travelFee.toLocaleString('th-TH')} บาท (รวมในราคาประเมินแล้ว)` : '',
-      typeof b.wantVat === 'boolean' ? (b.wantVat ? 'ลูกค้าต้องการใบกำกับภาษี (VAT 7%)' : 'ลูกค้าไม่รับ VAT') : '',
-      b.depositAmount != null ? `มัดจำ: ${b.depositAmount.toLocaleString('th-TH')} บาท (${b.depositManual ? 'แอดมินระบุเอง' : 'ตามกติกาค่าอาหาร'})` : '',
-      b.billingName ? `ผู้ติดต่อ: ${b.customerName} ${b.phone}` : '',
-      attributed
-        ? `ช่องทาง: ${b.channel || '-'} · ลูกค้าแชต: ${b.chatCustomerName || '-'} (${b.customerId})${b.salesName ? ` · เซลล์: ${b.salesName}` : ''}`
-        : '',
-    ].filter(Boolean);
 
     // The remark template is static text that does not know what the document sells, so a booking
     // with ชุดตักบาตร used to print "ไม่รวม...ชุดตักบาตร" right under the line that sells it.
@@ -355,8 +380,8 @@ export class BookingsService {
       console.warn(`[Bookings] remark templates unavailable, falling back to remarkCode: ${e?.message || e}`);
     }
 
-    const res = await this.flowAccount.createQuotation({
-      externalRef: b.code,
+    return {
+      externalRef: b.externalRef,
       customer: {
         name: b.billingName || b.customerName,
         phone: b.phone,
@@ -394,9 +419,42 @@ export class BookingsService {
       // the same template with the "ไม่รวม..." lines this booking contradicts removed; omitted when
       // the template could not be read, so flowaccount-app resolves remarkCode itself as before
       ...(remarkText ? { notes: remarkText } : {}),
-      internalNotes: notes.join('\n'),
+      internalNotes: b.internalNotes.join('\n'),
       items: built.items,
-    });
+    };
+  }
+
+  /**
+   * Create (or fetch the already-created) quotation for a booking in flowaccount-app.
+   * The booking code is used as externalRef, so calling twice never duplicates.
+   */
+  async createQuotation(id: string) {
+    const b = await this.prisma.booking.findUnique({ where: { id } });
+    if (!b) throw new NotFoundException('Booking not found');
+
+    const attributed = !!b.customerId;
+    const notes = [
+      b.note ? `หมายเหตุลูกค้า: ${b.note}` : '',
+      b.budget ? `งบประมาณ: ${b.budget}` : '',
+      `${b.source === 'chat_link' ? 'จองผ่านลิงก์จากแชต' : 'จองผ่านหน้าเว็บ'} ${b.code} · ราคาประเมิน ${b.estimatedTotal.toLocaleString('th-TH')} บาท`,
+      `สถานที่จัดงาน: ${bookingAddress(b) || '-'}${b.floor ? ` · ${b.floor}` : ''}`,
+      b.travelFee ? `ค่าเดินทาง: ${b.travelArea || '-'} ${b.travelFee.toLocaleString('th-TH')} บาท (รวมในราคาประเมินแล้ว)` : '',
+      typeof b.wantVat === 'boolean' ? (b.wantVat ? 'ลูกค้าต้องการใบกำกับภาษี (VAT 7%)' : 'ลูกค้าไม่รับ VAT') : '',
+      b.depositAmount != null ? `มัดจำ: ${b.depositAmount.toLocaleString('th-TH')} บาท (${b.depositManual ? 'แอดมินระบุเอง' : 'ตามกติกาค่าอาหาร'})` : '',
+      b.billingName ? `ผู้ติดต่อ: ${b.customerName} ${b.phone}` : '',
+      attributed
+        ? `ช่องทาง: ${b.channel || '-'} · ลูกค้าแชต: ${b.chatCustomerName || '-'} (${b.customerId})${b.salesName ? ` · เซลล์: ${b.salesName}` : ''}`
+        : '',
+    ].filter(Boolean);
+
+    const res = await this.flowAccount.createQuotation(
+      await this.buildQuotationPayload({
+        ...b,
+        addonQty: (b.addonQty as Record<string, number> | null) ?? null,
+        externalRef: b.code,
+        internalNotes: notes,
+      }),
+    );
 
     const docNo: string = res.data.docNo;
     // documents created before attribution existed: backfill it when the booking is re-opened

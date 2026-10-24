@@ -19,6 +19,7 @@ import { AgendaModule } from './modules/agenda/agenda.module';
 import { QuotationsModule } from './modules/quotations/quotations.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { AiShadowModule } from './modules/ai-shadow/ai-shadow.module';
+import { AiQuotationModule } from './modules/ai-quotation/ai-quotation.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { AiShadowModule } from './modules/ai-shadow/ai-shadow.module';
     QuotationsModule,
     BookingsModule,
     AiShadowModule,
+    AiQuotationModule,
   ],
 })
 export class AppModule {}

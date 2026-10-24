@@ -10,7 +10,7 @@ interface Props {
   onAttached: (docNo: string) => void;
 }
 
-const ORIGIN_LABEL: Record<string, string> = { chat: "จากแชต", booking: "จองงานบุญ", attached: "ผูกกับแชตอื่น", manual: "สร้างเอง" };
+const ORIGIN_LABEL: Record<string, string> = { chat: "จากแชต", booking: "จองงานบุญ", ai: "AI จากแชต", attached: "ผูกกับแชตอื่น", manual: "สร้างเอง" };
 
 /**
  * "ผูกใบที่มีอยู่": find a document an admin made by hand in IRIS Quotation and attribute it to this

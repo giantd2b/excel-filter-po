@@ -151,8 +151,8 @@ export class QuotationsService {
       data = data.filter((q) => !q.crmCustomerId);
     }
 
-    // Filter by origin: chat (CQ-), booking (TB-), manual (made by hand, attached or not)
-    if (opts.source === 'chat' || opts.source === 'booking') {
+    // Filter by origin: chat (CQ-), booking (TB-), ai (AQ-), manual (made by hand, attached or not)
+    if (opts.source === 'chat' || opts.source === 'booking' || opts.source === 'ai') {
       data = data.filter((q) => q.origin === opts.source);
     } else if (opts.source === 'manual') {
       data = data.filter((q) => q.origin === 'manual' || q.origin === 'attached');
@@ -710,7 +710,7 @@ export class QuotationsService {
   }
 
   /** Re-read one document from IRIS Quotation and replace it in the cache (no 30-minute wait). */
-  private async refreshOne(docNo: string) {
+  async refreshOne(docNo: string) {
     try {
       const q = await this.flowAccount.getQuotation(docNo);
       if (!q) return;

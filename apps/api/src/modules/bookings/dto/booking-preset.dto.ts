@@ -5,6 +5,7 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -74,6 +75,11 @@ export class BookingPresetDto {
   @IsArray()
   @IsString({ each: true })
   addons: string[];
+
+  /** quantity per multi add-on (เต็นท์) bought more than once; absent = 1 */
+  @IsOptional()
+  @IsObject()
+  addonQty?: Record<string, number>;
 
   /** VAT fixed by sales (true = 7%, false = none); omit to let the customer choose. */
   @IsOptional()

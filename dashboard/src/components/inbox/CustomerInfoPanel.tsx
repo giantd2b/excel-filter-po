@@ -24,6 +24,7 @@ import {
 } from "@/lib/api-service";
 import BookingLinkModal from "./BookingLinkModal";
 import SendMenuModal from "./SendMenuModal";
+import AiQuotationModal from "./AiQuotationModal";
 import AttachQuotationModal from "./AttachQuotationModal";
 import { faStatusLabel, faStatusStyle } from "@/lib/faStatus";
 import { useAuth } from "@/context/AuthContext";
@@ -67,6 +68,7 @@ const ORIGIN_STYLE: Record<string, string> = {
 function originLabel(q: CrmQuotation) {
   if (q.origin === "chat") return "จากแชต";
   if (q.origin === "booking") return "จองงานบุญ";
+  if (q.origin === "ai") return "AI จากแชต";
   if (q.origin === "attached") return "ผูกภายหลัง";
   return q.matchedBy === "crm" ? "สร้างเอง" : "จับคู่จากเบอร์/ชื่อ";
 }
@@ -106,6 +108,7 @@ export function CustomerInfoPanel({
   const [quotations, setQuotations] = useState<CrmQuotation[]>([]);
   const [quotationsLoading, setQuotationsLoading] = useState(false);
   const [showAttachQuote, setShowAttachQuote] = useState(false);
+  const [showAiQuote, setShowAiQuote] = useState(false);
   const [quoteBusy, setQuoteBusy] = useState<string | null>(null); // "create" | docNo
   const [quoteMsg, setQuoteMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -828,6 +831,18 @@ export function CustomerInfoPanel({
           onClose={() => setShowSendMenu(false)}
         />
       )}
+      {showAiQuote && details && userId && (
+        <AiQuotationModal
+          customer={{
+            id: userId,
+            oduserId: details.oduserId || details.platformUserId,
+            channel: details.channel,
+            displayName: details.nickname || details.displayName || "",
+          }}
+          onClose={() => setShowAiQuote(false)}
+          onCreated={reloadQuotations}
+        />
+      )}
       {showBookingLink && details && userId && (
         <BookingLinkModal
           customer={{
@@ -864,6 +879,13 @@ export function CustomerInfoPanel({
               title="ผูกใบที่สร้างเองใน IRIS Quotation กับแชตนี้"
             >
               ผูกใบที่มีอยู่
+            </button>
+            <button
+              onClick={() => setShowAiQuote(true)}
+              className="text-[10px] font-medium text-fuchsia-600 hover:text-fuchsia-800"
+              title="ให้ AI อ่านแชตแล้วกรอกใบเสนอราคาตามแพ็กเกจหน้าจอง (แอดมินตรวจก่อนออกใบ)"
+            >
+              ✨ AI ออกใบ
             </button>
             <button
               onClick={createGeneralQuotation}

@@ -9,11 +9,11 @@ const lbl = "text-[11px] font-medium text-slate-500 mb-1 block";
 const TIME_SLOTS = ["เช้า 07.00-07.30 น.", "เพล 10.00-10.30 น."];
 const FLOORS = ["ชั้น 1", "ชั้น 2", "ชั้น 3", "ชั้น 4 ขึ้นไป"];
 
-type Area = { tambon: string; amphoe: string; province: string; zip: string };
-const parseArea = (row: string): Area => { const t = row.split("|"); return { tambon: t[0], amphoe: t[1], province: t[2], zip: t[3] }; };
+export type Area = { tambon: string; amphoe: string; province: string; zip: string };
+export const parseArea = (row: string): Area => { const t = row.split("|"); return { tambon: t[0], amphoe: t[1], province: t[2], zip: t[3] }; };
 
 /** ตำบล search over the service-area dataset (same list the public booking page uses). */
-function AreaPicker({ value, onPick }: { value: Area; onPick: (a: Area) => void }) {
+export function AreaPicker({ value, onPick }: { value: Area; onPick: (a: Area) => void }) {
   const [q, setQ] = useState("");
   const hits = useMemo(() => {
     const s = q.trim();

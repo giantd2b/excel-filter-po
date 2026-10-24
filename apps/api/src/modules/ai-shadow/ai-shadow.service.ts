@@ -6,6 +6,7 @@ import { BookingsService } from '../bookings/bookings.service';
 import { QuotationsService, type QuotationRecord } from '../quotations/quotations.service';
 import { BOOKING_PACKAGES, BOOKING_ADDONS, DISH_COUNTS } from '../bookings/packages.config';
 import { AREA_FACTS, BOOKING_LINKS, CATERING_FACTS, MERIT_FACTS } from './ai-facts';
+import { renderChatMessage } from './chat-render';
 
 /**
  * AI shadow mode ("ทดสอบเงียบ").
@@ -509,8 +510,7 @@ export class AiShadowService {
   }
 
   private render(m: { text: string | null; mediaType: string | null }): string {
-    if (m.text && m.text.trim()) return m.text.trim().slice(0, 1500);
-    return m.mediaType ? `[${m.mediaType === 'IMAGE' ? 'รูปภาพ' : m.mediaType === 'VIDEO' ? 'วิดีโอ' : m.mediaType === 'STICKER' ? 'สติกเกอร์' : 'ไฟล์'}]` : '[ข้อความว่าง]';
+    return renderChatMessage(m);
   }
 
   // ── dashboard ──

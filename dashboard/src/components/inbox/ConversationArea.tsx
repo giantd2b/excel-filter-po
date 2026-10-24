@@ -18,11 +18,13 @@ import {
   Briefcase,
   Link2,
   UtensilsCrossed,
+  Sparkles,
 } from "lucide-react";
 import { setCustomerStatus } from "@/lib/api-service";
 import CreateJobModal from "./CreateJobModal";
 import BookingLinkModal from "./BookingLinkModal";
 import SendMenuModal from "./SendMenuModal";
+import AiQuotationModal from "./AiQuotationModal";
 
 interface ConversationAreaProps {
   selectedUser: ChatUser | null;
@@ -40,6 +42,7 @@ export function ConversationArea({
   const [showCreateJob, setShowCreateJob] = useState(false);
   const [showBookingLink, setShowBookingLink] = useState(false);
   const [showSendMenu, setShowSendMenu] = useState(false);
+  const [showAiQuote, setShowAiQuote] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<MessageInputHandle>(null);
@@ -268,6 +271,14 @@ export function ConversationArea({
             ส่งเมนู
           </button>
           <button
+            onClick={() => setShowAiQuote(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-fuchsia-600 bg-fuchsia-50 hover:bg-fuchsia-100 border border-fuchsia-100 transition-all duration-150"
+            title="ให้ AI อ่านแชตแล้วกรอกใบเสนอราคาตามแพ็กเกจหน้าจอง (แอดมินตรวจก่อนออกใบ)"
+          >
+            <Sparkles className="w-3 h-3" />
+            AI ใบเสนอราคา
+          </button>
+          <button
             onClick={() => {
               setCustomerStatus(selectedUser.id, "FOLLOW_UP");
               onMessageSent();
@@ -425,6 +436,18 @@ export function ConversationArea({
             displayName: selectedUser.displayName,
           }}
           onClose={() => setShowSendMenu(false)}
+          onSent={onMessageSent}
+        />
+      )}
+      {showAiQuote && (
+        <AiQuotationModal
+          customer={{
+            id: selectedUser.id,
+            oduserId: selectedUser.oduserId,
+            channel: selectedUser.channel,
+            displayName: selectedUser.displayName,
+          }}
+          onClose={() => setShowAiQuote(false)}
           onSent={onMessageSent}
         />
       )}
