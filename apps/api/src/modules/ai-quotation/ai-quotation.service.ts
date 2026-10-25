@@ -287,6 +287,8 @@ export class AiQuotationService {
         model: MODEL,
         inputTokens: usage?.input_tokens ?? null,
         outputTokens: usage?.output_tokens ?? null,
+        cacheReadTokens: usage?.cache_read_input_tokens ?? null,
+        cacheWriteTokens: usage?.cache_creation_input_tokens ?? null,
         latencyMs: Date.now() - started,
       },
     });

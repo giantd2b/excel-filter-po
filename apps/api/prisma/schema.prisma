@@ -582,24 +582,26 @@ model AiShadowReply {
 
 /// AI-drafted quotation from a chat ("AI ใบเสนอราคา"): what the AI filled in vs what the admin confirmed
 model AiQuotationDraft {
-  id           String    @id @default(uuid())
-  customerId   String    @map("customer_id")
-  adminId      String?   @map("admin_id")
-  adminName    String?   @map("admin_name")
-  externalRef  String    @unique @map("external_ref") // AQ-YYMMDD-XXXXXX — idempotency key for flowaccount-app
-  aiFields     Json?     @map("ai_fields") // { field: { value, confidence, evidence } } after server checks
-  questions    Json?
-  summary      String?
-  finalInput   Json?     @map("final_input") // what the admin confirmed (the quotation was built from this)
-  docNo        String?   @map("doc_no")
-  grandTotal   Float?    @map("grand_total")
-  model        String
-  inputTokens  Int?      @map("input_tokens")
-  outputTokens Int?      @map("output_tokens")
-  latencyMs    Int?      @map("latency_ms")
-  error        String?
-  createdAt    DateTime  @default(now()) @map("created_at")
-  confirmedAt  DateTime? @map("confirmed_at")
+  id               String    @id @default(uuid())
+  customerId       String    @map("customer_id")
+  adminId          String?   @map("admin_id")
+  adminName        String?   @map("admin_name")
+  externalRef      String    @unique @map("external_ref") // AQ-YYMMDD-XXXXXX — idempotency key for flowaccount-app
+  aiFields         Json?     @map("ai_fields") // { field: { value, confidence, evidence } } after server checks
+  questions        Json?
+  summary          String?
+  finalInput       Json?     @map("final_input") // what the admin confirmed (the quotation was built from this)
+  docNo            String?   @map("doc_no")
+  grandTotal       Float?    @map("grand_total")
+  model            String
+  inputTokens      Int?      @map("input_tokens")
+  outputTokens     Int?      @map("output_tokens")
+  cacheReadTokens  Int?      @map("cache_read_tokens") // prompt-cache hits (billed ~0.1× input)
+  cacheWriteTokens Int?      @map("cache_write_tokens") // prompt-cache writes (billed ~1.25× input)
+  latencyMs        Int?      @map("latency_ms")
+  error            String?
+  createdAt        DateTime  @default(now()) @map("created_at")
+  confirmedAt      DateTime? @map("confirmed_at")
 
   @@index([customerId, createdAt])
   @@map("ai_quotation_drafts")
