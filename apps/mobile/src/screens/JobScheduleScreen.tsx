@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHeaderHeight } from '@react-navigation/elements';
 import * as Clipboard from 'expo-clipboard';
 import { apiErrorMessage } from '../services/bookings';
+import { connectSocket, getSocket } from '../services/socket';
 import {
   askJobSchedule,
   getJobSchedule,
@@ -105,6 +106,40 @@ export default function JobScheduleScreen() {
     load();
   }, [load]);
 
+  // live: the CRM relays iris-job job changes as `job-schedule:changed` on the inbox socket
+  const [dayVersion, setDayVersion] = useState(0);
+  const [lastLive, setLastLive] = useState<number | null>(null);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handler = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setLastLive(Date.now());
+        loadRef.current();
+        setDayVersion((v) => v + 1);
+      }, 500);
+    };
+    let socket = getSocket();
+    let cancelled = false;
+    if (socket) socket.on('job-schedule:changed', handler);
+    else {
+      connectSocket()
+        .then((s) => {
+          if (cancelled) return;
+          socket = s;
+          s.on('job-schedule:changed', handler);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      socket?.off('job-schedule:changed', handler);
+    };
+  }, []);
+
   const pickDate = (date: string) => {
     setSelected(date);
     if (date.slice(0, 7) !== month) setMonth(date.slice(0, 7));
@@ -137,6 +172,16 @@ export default function JobScheduleScreen() {
         }
       >
         <AskBox onPickDate={pickDate} />
+
+        <View style={styles.liveRow}>
+          <View style={styles.liveDot} />
+          <Text style={styles.liveText}>
+            อัปเดตอัตโนมัติ
+            {lastLive
+              ? ` · ล่าสุด ${new Date(lastLive).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
+              : ''}
+          </Text>
+        </View>
 
         {noCeiling && (
           <View style={styles.warn}>
@@ -204,7 +249,7 @@ export default function JobScheduleScreen() {
 
         <View style={styles.card} onLayout={(e) => setDayY(e.nativeEvent.layout.y)}>
           {selected ? (
-            <DayDetail key={selected} date={selected} />
+            <DayDetail key={selected} date={selected} version={dayVersion} />
           ) : (
             <Text style={[styles.muted, { textAlign: 'center', paddingVertical: 16 }]}>แตะวันในปฏิทินเพื่อดูคิว</Text>
           )}
@@ -477,7 +522,8 @@ function AskBox({ onPickDate }: { onPickDate: (d: string) => void }) {
 
 // ─── Day detail ──────────────────────────────────────────────────────────
 
-function DayDetail({ date }: { date: string }) {
+/** `version` bumps on a live update — re-fetch in place */
+function DayDetail({ date, version = 0 }: { date: string; version?: number }) {
   const [data, setData] = useState<(JobScheduleDay & { jobs: JobScheduleJob[] }) | null>(null);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -490,7 +536,7 @@ function DayDetail({ date }: { date: string }) {
     return () => {
       alive = false;
     };
-  }, [date]);
+  }, [date, version]);
 
   if (error) return <Text style={styles.error}>{error}</Text>;
   if (!data) return <ActivityIndicator style={{ paddingVertical: 24 }} color="#6366f1" />;
@@ -572,6 +618,9 @@ function DayDetail({ date }: { date: string }) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e2e8f0', padding: 12 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -4 },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#10b981' },
+  liveText: { fontSize: 11, color: '#047857' },
   warn: { backgroundColor: '#fffbeb', borderColor: '#fde68a', borderWidth: 1, borderRadius: 10, padding: 10 },
   warnText: { fontSize: 12, color: '#92400e' },
   error: { color: '#dc2626', fontSize: 13, textAlign: 'center', paddingVertical: 12 },

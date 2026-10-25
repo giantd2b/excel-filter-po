@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { Socket } from "socket.io-client";
+import { getSocket } from "@/lib/socket";
 import { Bot, Copy, Check, Loader2, Send, Users, MapPin, Clock, ChevronRight, UtensilsCrossed } from "lucide-react";
 import {
   askJobSchedule,
@@ -65,6 +67,49 @@ export function customerReply(d: JobScheduleDay) {
   if (d.status === "busy") return `${day} ยังรับงานได้ค่ะ แต่คิวใกล้เต็มแล้ว แนะนำให้จองไว้ก่อนนะคะ`;
   return `${day} ยังว่าง รับงานได้ค่ะ`;
 }
+
+// ─── Live updates ────────────────────────────────────────────────────────
+
+/**
+ * Calls `onChange` when iris-job reports a job change (`job-schedule:changed`
+ * over the inbox socket, sent by the CRM after each iris-job webhook). Bursts
+ * are coalesced; returns the time of the last live update.
+ */
+export function useJobScheduleLive(onChange: () => void) {
+  const ref = useRef(onChange);
+  ref.current = onChange;
+  const [lastLive, setLastLive] = useState<number | null>(null);
+
+  useEffect(() => {
+    let socket: Socket | null = null;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const handler = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        setLastLive(Date.now());
+        ref.current();
+      }, 500);
+    };
+    getSocket()
+      .then((s) => {
+        if (cancelled) return;
+        socket = s;
+        s.on("job-schedule:changed", handler);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      socket?.off("job-schedule:changed", handler);
+    };
+  }, []);
+
+  return lastLive;
+}
+
+export const fmtTime = (t: number) =>
+  new Date(t).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 // ─── Month calendar ──────────────────────────────────────────────────────
 
@@ -270,7 +315,8 @@ export function ScheduleAsk({ onPickDate }: { onPickDate?: (date: string) => voi
 
 // ─── Day detail ──────────────────────────────────────────────────────────
 
-export function DayDetail({ date }: { date: string }) {
+/** `version` bumps on a live update — re-fetch in place without the loading flash */
+export function DayDetail({ date, version = 0 }: { date: string; version?: number }) {
   const [data, setData] = useState<(JobScheduleDay & { jobs: JobScheduleJob[] }) | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -286,6 +332,18 @@ export function DayDetail({ date }: { date: string }) {
       alive = false;
     };
   }, [date]);
+
+  useEffect(() => {
+    if (!version) return;
+    let alive = true;
+    getJobScheduleDay(date)
+      .then((d) => alive && setData(d))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   if (error) return <div className="text-sm text-red-600">{error}</div>;
   if (!data) {

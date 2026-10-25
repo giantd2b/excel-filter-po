@@ -10,6 +10,8 @@ import {
   TypeBreakdown,
   FoodSummary,
   aggregateDays,
+  useJobScheduleLive,
+  fmtTime,
   STATUS_META,
   THAI_MONTHS_FULL,
   bkkDay,
@@ -45,6 +47,13 @@ export default function JobSchedulePage() {
     load();
   }, [load]);
 
+  // live: iris-job job changes reload the month and the open day in place
+  const [dayVersion, setDayVersion] = useState(0);
+  const lastLive = useJobScheduleLive(() => {
+    load();
+    setDayVersion((v) => v + 1);
+  });
+
   const pickDate = (date: string) => {
     setSelected(date);
     if (date.slice(0, 7) !== month) setMonth(date.slice(0, 7));
@@ -62,6 +71,10 @@ export default function JobSchedulePage() {
           <CalendarDays className="w-5 h-5 text-brand-600" />
           <h1 className="text-lg font-semibold text-slate-800">คิวงาน</h1>
           <span className="text-[12px] text-slate-400">ข้อมูลสดจาก iris-job (ไม่นับงานเลื่อน/ยกเลิก และนัดดู/นัดชิม)</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] text-emerald-700">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            อัปเดตอัตโนมัติ{lastLive ? ` · ล่าสุด ${fmtTime(lastLive)}` : ""}
+          </span>
         </div>
         <div className="flex items-center gap-2">
           {!isAgent && (
@@ -157,7 +170,7 @@ export default function JobSchedulePage() {
 
           <div className="rounded-xl border border-slate-200 bg-white p-4">
             {selected ? (
-              <DayDetail key={selected} date={selected} />
+              <DayDetail key={selected} date={selected} version={dayVersion} />
             ) : (
               <div className="text-[13px] text-slate-400 py-6 text-center">คลิกวันในปฏิทินเพื่อดูรายละเอียด</div>
             )}

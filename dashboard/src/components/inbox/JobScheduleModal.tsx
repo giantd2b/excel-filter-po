@@ -9,6 +9,7 @@ import {
   bkkDay,
   monthRange,
   shiftMonth,
+  useJobScheduleLive,
 } from "@/components/schedule/JobScheduleParts";
 
 /** "เช็คคิว" from the chat header — ask the AI or click a day while replying */
@@ -30,6 +31,14 @@ export default function JobScheduleModal({ onClose }: { onClose: () => void }) {
       alive = false;
     };
   }, [month]);
+
+  // live: iris-job job changes refresh the calendar and the open day in place
+  const [dayVersion, setDayVersion] = useState(0);
+  useJobScheduleLive(() => {
+    const { from, to } = monthRange(month);
+    getJobSchedule(from, to).then(setData).catch(() => {});
+    setDayVersion((v) => v + 1);
+  });
 
   const [y, m] = month.split("-").map(Number);
   const pickDate = (date: string) => {
@@ -88,7 +97,7 @@ export default function JobScheduleModal({ onClose }: { onClose: () => void }) {
             </div>
             <div className="rounded-lg border border-slate-200 p-3">
               {selected ? (
-                <DayDetail key={selected} date={selected} />
+                <DayDetail key={selected} date={selected} version={dayVersion} />
               ) : (
                 <div className="py-6 text-center text-[13px] text-slate-400">คลิกวันเพื่อดูคิว</div>
               )}

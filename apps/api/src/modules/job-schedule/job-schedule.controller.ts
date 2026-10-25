@@ -39,8 +39,11 @@ export class JobScheduleController {
 
   @Put('capacity')
   @Roles('SUPER_ADMIN', 'ADMIN')
-  saveCapacity(@Body() body: Partial<JobCapacity>) {
-    return this.schedule.saveCapacity(body || {});
+  async saveCapacity(@Body() body: Partial<JobCapacity>) {
+    const saved = await this.schedule.saveCapacity(body || {});
+    // ceilings change every day's status — reload open screens
+    this.schedule.invalidate();
+    return saved;
   }
 
   @Post('ask')

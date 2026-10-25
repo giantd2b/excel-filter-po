@@ -1,6 +1,7 @@
-import { BadGatewayException, BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Injectable, Logger, Optional } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from '../../common/providers/prisma.service';
+import { InboxGateway } from '../inbox-gateway/inbox-gateway.gateway';
 
 const SCHEDULE_API = 'https://iris-job.vercel.app/api/external/schedule';
 const CAPACITY_KEY = 'job_schedule_capacity';
@@ -89,12 +90,29 @@ const limit = (v: unknown): number | null => {
 export class JobScheduleService {
   private readonly logger = new Logger(JobScheduleService.name);
   private readonly cache = new Map<string, { at: number; data: RawSchedule }>();
+  private pendingDates = new Set<string>();
+  private notifyTimer: NodeJS.Timeout | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly gateway?: InboxGateway,
+  ) {}
 
-  /** Drop cached ranges — called on every iris-job webhook so the queue is live */
-  invalidate() {
+  /**
+   * Drop cached ranges and tell open คิวงาน screens to reload — called on every
+   * iris-job webhook (and capacity save) so the queue is live. Bursts (bulk edits,
+   * the outbox catching up) coalesce into one `job-schedule:changed` per 2 s.
+   */
+  invalidate(date?: string | null) {
     this.cache.clear();
+    if (date && DAY.test(date)) this.pendingDates.add(date);
+    if (this.notifyTimer) return;
+    this.notifyTimer = setTimeout(() => {
+      this.notifyTimer = null;
+      const dates = [...this.pendingDates];
+      this.pendingDates.clear();
+      this.gateway?.server?.to('all').emit('job-schedule:changed', { dates, at: Date.now() });
+    }, 2000);
   }
 
   private async fetchRange(from: string, to: string, detail = false): Promise<RawSchedule> {

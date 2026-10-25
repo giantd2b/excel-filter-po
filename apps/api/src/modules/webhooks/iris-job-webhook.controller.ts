@@ -49,7 +49,7 @@ export class IrisJobWebhookController {
     }
 
     // any job change can shift a day's load — drop cached คิวงาน ranges
-    this.schedule.invalidate();
+    this.schedule.invalidate(typeof req.body?.job?.due === 'string' ? req.body.job.due.slice(0, 10) : null);
 
     const telno: string = req.body?.job?.telno ?? '';
     if (!telno || telno === 'no-number') return { ok: true, action: 'no-phone' };
