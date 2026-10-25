@@ -564,6 +564,7 @@ model AiShadowReply {
   inputTokens      Int?      @map("input_tokens")
   outputTokens     Int?      @map("output_tokens")
   cacheReadTokens  Int?      @map("cache_read_tokens")
+  cacheWriteTokens Int?      @map("cache_write_tokens")
   latencyMs        Int?      @map("latency_ms")
   error            String?
   rating           String? // good | partial | bad
@@ -605,4 +606,22 @@ model AiQuotationDraft {
 
   @@index([customerId, createdAt])
   @@map("ai_quotation_drafts")
+}
+
+/// One Claude API call by a feature without its own log table (slip detection, reply suggestions) — feeds the AI cost page
+model AiUsageLog {
+  id               String   @id @default(uuid())
+  feature          String // slip | suggest
+  model            String
+  inputTokens      Int?     @map("input_tokens")
+  outputTokens     Int?     @map("output_tokens")
+  cacheReadTokens  Int?     @map("cache_read_tokens")
+  cacheWriteTokens Int?     @map("cache_write_tokens")
+  latencyMs        Int?     @map("latency_ms")
+  error            String?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([feature, createdAt])
+  @@map("ai_usage_logs")
 }

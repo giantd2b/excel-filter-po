@@ -20,6 +20,7 @@ import { QuotationsModule } from './modules/quotations/quotations.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { AiShadowModule } from './modules/ai-shadow/ai-shadow.module';
 import { AiQuotationModule } from './modules/ai-quotation/ai-quotation.module';
+import { AiUsageModule } from './modules/ai-usage/ai-usage.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { AiQuotationModule } from './modules/ai-quotation/ai-quotation.module';
     BookingsModule,
     AiShadowModule,
     AiQuotationModule,
+    AiUsageModule,
   ],
 })
 export class AppModule {}

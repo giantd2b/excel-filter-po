@@ -401,6 +401,7 @@ export class AiShadowService {
           inputTokens: usage?.input_tokens ?? null,
           outputTokens: usage?.output_tokens ?? null,
           cacheReadTokens: usage?.cache_read_input_tokens ?? null,
+          cacheWriteTokens: usage?.cache_creation_input_tokens ?? null,
           latencyMs: Date.now() - started,
           error: res.stop_reason === 'max_tokens' ? 'คำตอบยาวเกินขีดจำกัด (max_tokens)' : null,
         },

@@ -1,6 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import { createHash } from 'crypto';
+import { AiUsageService } from '../ai-usage/ai-usage.service';
+
+// Haiku 4.5 handles vision and is ~4-5x cheaper than Sonnet for this task.
+const SLIP_MODEL = 'claude-haiku-4-5-20251001';
 
 export interface SlipData {
   is_slip: boolean;
@@ -31,6 +35,9 @@ export class SlipDetectionService {
   private static readonly cache = new Map<string, CachedResult>();
   private static readonly CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
   private static readonly CACHE_MAX_ENTRIES = 5000;
+
+  /** optional so the webhook's `new SlipDetectionService(usage)` and DI both work */
+  constructor(@Optional() private readonly usage?: AiUsageService) {}
 
   async analyzeSlip(
     imageBuffer: Buffer,
@@ -67,10 +74,10 @@ export class SlipDetectionService {
     const anthropic = new Anthropic();
     const base64Image = imageBuffer.toString('base64');
 
+    const started = Date.now();
     try {
       const response = await anthropic.messages.create({
-        // Haiku 4.5 handles vision and is ~4-5x cheaper than Sonnet for this task.
-        model: 'claude-haiku-4-5-20251001',
+        model: SLIP_MODEL,
         max_tokens: 512,
         messages: [
           {
@@ -106,6 +113,7 @@ If this image is NOT a bank transfer slip, return ONLY: {"is_slip": false}`,
         ],
       });
 
+      this.usage?.record('slip', SLIP_MODEL, response.usage, Date.now() - started);
       const text = (response.content[0] as any).text.trim();
 
       const parseResult = (raw: string): SlipData | null => {

@@ -1042,3 +1042,34 @@ export async function linkCustomerToQuote(phone: string, customerId: string, doc
   if (docNo) params.set("docNo", docNo);
   return api.post<any>(`/quotations/link-customer?${params}`, {});
 }
+
+// ─── AI cost (ค่าใช้จ่าย AI) ──────────────────────────────────────────────
+
+export interface AiUsageFeature {
+  key: string;
+  label: string;
+  models: string[];
+  calls: number;
+  errors: number;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  /** calls logged before cache tokens were recorded (cost is a lower bound) */
+  cacheUnknown: number;
+  costUsd: number;
+}
+export interface AiUsageReport {
+  from: string;
+  to: string;
+  usdToThb: number;
+  totals: { costUsd: number; calls: number; cacheUnknown: number };
+  features: AiUsageFeature[];
+  daily: { date: string; byFeature: Record<string, number>; costUsd: number }[];
+  featureLabels: { key: string; label: string }[];
+}
+
+/** from / to are Bangkok dates (YYYY-MM-DD, inclusive) */
+export async function getAiUsage(from: string, to: string) {
+  return api.get<AiUsageReport>(`/ai-usage?from=${from}&to=${to}`);
+}

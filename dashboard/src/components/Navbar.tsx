@@ -34,6 +34,7 @@ export default function Navbar() {
           { href: "/dashboard/templates", label: "เทมเพลต" },
           { href: "/dashboard/knowledge", label: "ฐานความรู้" },
           { href: "/dashboard/ai-shadow", label: "AI ทดสอบ" },
+          { href: "/dashboard/ai-cost", label: "ค่าใช้จ่าย AI" },
           { href: "/dashboard/admins", label: "ผู้ดูแลระบบ" },
           { href: "/dashboard/agenda", label: "สร้างการ์ด" },
           { href: "/dashboard/api-keys", label: "API Keys" },

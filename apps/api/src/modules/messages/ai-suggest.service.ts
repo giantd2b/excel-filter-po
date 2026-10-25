@@ -9,6 +9,7 @@ import { KB_THAI_BUFFET } from '../../data/kb-thai-buffet';
 import { KB_CHINESE_TABLE } from '../../data/kb-chinese-table';
 import { KB_COCKTAIL_CANAPE } from '../../data/kb-cocktail-canape';
 import { KB_WEDDING } from '../../data/kb-wedding';
+import { AiUsageService } from '../ai-usage/ai-usage.service';
 
 interface CachedSuggestions {
   suggestions: string[];
@@ -24,6 +25,7 @@ export class AiSuggestService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly knowledgeService: KnowledgeService,
+    private readonly aiUsage: AiUsageService,
   ) {}
 
   private static readonly DEFAULT_SYSTEM_PROMPT = `You are a Thai customer service agent for เติมบุญ บาย ไอริส (Temboon by IRIS), a catering and merit ceremony business.
@@ -184,11 +186,13 @@ ${conversationLines.join('\n')}`;
       }
 
       const anthropic = new Anthropic();
+      const started = Date.now();
       const response = await anthropic.messages.create({
         model: 'claude-haiku-4-5-20251001',
         max_tokens: 256,
         messages: [{ role: 'user', content: prompt }],
       });
+      this.aiUsage.record('suggest', 'claude-haiku-4-5-20251001', response.usage, Date.now() - started);
 
       const text = (response.content[0] as any).text.trim();
       let suggestions: string[];

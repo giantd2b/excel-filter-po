@@ -12,6 +12,7 @@ import { InboxStatsService } from '../inbox-gateway/inbox-stats.service';
 import { QuotationsService } from '../quotations/quotations.service';
 import { findThaiPhones, formatThaiPhone } from '../../common/utils/phone.utils';
 import { SlipDetectionService } from '../slips/slip-detection.service';
+import { AiUsageService } from '../ai-usage/ai-usage.service';
 import { FaqFollowupService } from './faq-followup';
 import { BookingCodeLinkService } from './booking-code-link';
 import { AiShadowService } from '../ai-shadow/ai-shadow.service';
@@ -30,6 +31,7 @@ export class WebhookService {
     private readonly faqFollowup: FaqFollowupService,
     private readonly bookingCodeLink: BookingCodeLinkService,
     private readonly aiShadow: AiShadowService,
+    private readonly aiUsage: AiUsageService,
   ) {}
 
   async saveMarkAsReadToken(customerId: string, token: string) {
@@ -319,7 +321,7 @@ export class WebhookService {
       });
 
       // Run slip detection (async, non-blocking)
-      const slipDetection = new SlipDetectionService();
+      const slipDetection = new SlipDetectionService(this.aiUsage);
       slipDetection.analyzeSlip(buffer).then(async (slipData) => {
         if (slipData) {
           await this.prisma.slip.create({
@@ -592,7 +594,7 @@ export class WebhookService {
       });
 
       // Run slip detection (async, non-blocking)
-      const slipDetection = new SlipDetectionService();
+      const slipDetection = new SlipDetectionService(this.aiUsage);
       slipDetection.analyzeSlip(buffer).then(async (slipData) => {
         if (slipData) {
           await this.prisma.slip.create({
