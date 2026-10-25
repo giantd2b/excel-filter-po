@@ -43,10 +43,11 @@ export const STATUS_META: Record<JobDayStatus, { label: string; bar: string; chi
 const PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"];
 const OTHER_COLOR = "#94a3b8";
 export function typeColor(type: string) {
-  if (type.includes("สงฆ์") || type.includes("บุญ")) return PALETTE[0];
-  if (type.includes("บุฟเฟ")) return PALETTE[1];
-  if (type.includes("โต๊ะจีน")) return PALETTE[2];
-  if (type.includes("จัดเลี้ยง")) return PALETTE[3];
+  // iris-job packType labels: แพคเกจพิธีสงฆ์ / อาหารจัดเลี้ยงงานบุญ / …งานเลี้ยง / …งานแต่ง / แพคเกจงานแต่งงาน
+  if (type.includes("สงฆ์")) return PALETTE[0];
+  if (type.includes("จัดเลี้ยงงานบุญ")) return PALETTE[1];
+  if (type.includes("จัดเลี้ยงงานเลี้ยง")) return PALETTE[2];
+  if (type.includes("จัดเลี้ยงงานแต่ง")) return PALETTE[3];
   if (type.includes("แต่ง")) return PALETTE[4];
   return OTHER_COLOR;
 }
