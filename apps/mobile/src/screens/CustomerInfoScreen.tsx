@@ -30,6 +30,8 @@ import {
 import BookingLinkModal from '../components/booking/BookingLinkModal';
 import AttachQuotationModal from '../components/booking/AttachQuotationModal';
 import AiQuotationModal from '../components/booking/AiQuotationModal';
+import JobDetailCard from '../components/booking/JobDetailCard';
+import { getCustomerJobDetails, type CustomerJobDetail } from '../services/customerJobs';
 import { statusLabel, statusStyle } from '../components/booking/bookingHelpers';
 
 export default function CustomerInfoScreen({ route }: any) {
@@ -51,6 +53,7 @@ export default function CustomerInfoScreen({ route }: any) {
 
   // Jobs & Quotations (IRIS Quotation documents attributed to this chat + phone/name matches)
   const [jobs, setJobs] = useState<any[]>([]);
+  const [jobDetails, setJobDetails] = useState<CustomerJobDetail[]>([]);
   const [quotations, setQuotations] = useState<CrmQuotation[]>([]);
   const [quotationsLoading, setQuotationsLoading] = useState(false);
   const [showAttachQuote, setShowAttachQuote] = useState(false);
@@ -164,6 +167,10 @@ export default function CustomerInfoScreen({ route }: any) {
       setBookings(bookingsRes.bookings);
       setBookingLinks(bookingsRes.links);
     }).catch(() => {}).finally(() => { if (!cancelled) setLoading(false); });
+    // iris-job staff-card view is slower (payment check) — load it on its own so the screen isn't held up
+    getCustomerJobDetails(docId)
+      .then((d) => { if (!cancelled) setJobDetails(d); })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [docId]);
 
@@ -493,10 +500,24 @@ export default function CustomerInfoScreen({ route }: any) {
       </View>
 
       {/* IRIS Jobs */}
-      {jobs.length > 0 && (
+      {(jobs.length > 0 || jobDetails.length > 0) && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>งานที่จอง ({jobs.length})</Text>
-          {jobs.map((job: any, idx: number) => (
+          <Text style={styles.sectionTitle}>งานที่จอง ({Math.max(jobs.length, jobDetails.length)})</Text>
+          {jobDetails.map((job) => (
+            <JobDetailCard
+              key={job.pk}
+              job={job}
+              customer={{
+                id: docId,
+                oduserId: userId || customer.platformUserId || customer.oduserId || undefined,
+                channel: customer.channel || channel || '',
+              }}
+            />
+          ))}
+          {/* older history (outside the detail window) keeps the compact card */}
+          {jobs
+            .filter((j: any) => !jobDetails.some((d) => d.id === j.id || (!!d.jobNo && d.jobNo === j.jobNo)))
+            .map((job: any, idx: number) => (
             <View key={job.id || idx} style={styles.orderCard}>
               <Text style={{ fontSize: 13, fontWeight: '600', color: '#334155' }}>
                 {job.job || job.detail || 'งานจัดเลี้ยง'}

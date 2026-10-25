@@ -12,6 +12,8 @@ import {
   setCustomerStatus,
   setCustomerNickname,
   getCustomerJobs,
+  getCustomerJobDetails,
+  type CustomerJobDetail,
   getCustomerBookings,
   getCustomerQuotations,
   createQuotationFromChat,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/api-service";
 import BookingLinkModal from "./BookingLinkModal";
 import SendMenuModal from "./SendMenuModal";
+import JobDetailCard from "./JobDetailCard";
 import AiQuotationModal from "./AiQuotationModal";
 import AttachQuotationModal from "./AttachQuotationModal";
 import { faStatusLabel, faStatusStyle } from "@/lib/faStatus";
@@ -99,6 +102,8 @@ export function CustomerInfoPanel({
   // Jobs
   const [jobs, setJobs] = useState<any[]>([]);
   const [jobsLoading, setJobsLoading] = useState(false);
+  // iris-job staff-card view (payment / team lead / menu / page link) of upcoming + recent jobs
+  const [jobDetails, setJobDetails] = useState<CustomerJobDetail[]>([]);
 
   // Quotations (IRIS Quotation)
   const [bookings, setBookings] = useState<MeritBooking[]>([]);
@@ -120,6 +125,7 @@ export function CustomerInfoPanel({
       setDetails(null);
       setNotes([]);
       setJobs([]);
+      setJobDetails([]);
       return;
     }
 
@@ -147,10 +153,15 @@ export function CustomerInfoPanel({
         // Auto-fetch jobs if customer has phone
         if (d?.phoneNumber) {
           setJobsLoading(true);
-          getCustomerJobs(userId)
-            .then((res) => { if (!cancelled) setJobs(res.jobs || []); })
-            .catch(() => { if (!cancelled) setJobs([]); })
-            .finally(() => { if (!cancelled) setJobsLoading(false); });
+          setJobDetails([]);
+          Promise.all([
+            getCustomerJobs(userId)
+              .then((res) => { if (!cancelled) setJobs(res.jobs || []); })
+              .catch(() => { if (!cancelled) setJobs([]); }),
+            getCustomerJobDetails(userId)
+              .then((res) => { if (!cancelled) setJobDetails(res.jobs || []); })
+              .catch(() => { if (!cancelled) setJobDetails([]); }),
+          ]).finally(() => { if (!cancelled) setJobsLoading(false); });
         }
         // Merit bookings attributed to this customer (by booking link or phone)
         getCustomerBookings(userId)
@@ -669,7 +680,7 @@ export function CustomerInfoPanel({
       </div>
 
       {/* IRIS Jobs */}
-      {(jobs.length > 0 || jobsLoading) && (
+      {(jobs.length > 0 || jobDetails.length > 0 || jobsLoading) && (
         <div className="px-4 py-3.5 border-b border-slate-100/80">
           <div className="flex items-center gap-1.5 mb-2.5">
             <Briefcase className="w-3.5 h-3.5 text-brand-500" />
@@ -686,7 +697,22 @@ export function CustomerInfoPanel({
             </div>
           ) : (
             <div className="space-y-2">
-              {jobs.map((job: any, i: number) => (
+              {details &&
+                jobDetails.map((job) => (
+                  <JobDetailCard
+                    key={job.pk}
+                    job={job}
+                    customer={{
+                      id: userId!,
+                      oduserId: details.oduserId || details.platformUserId,
+                      channel: details.channel,
+                    }}
+                  />
+                ))}
+              {/* older history (outside the detail window) keeps the compact card */}
+              {jobs
+                .filter((j: any) => !jobDetails.some((d) => d.id === j.id || (d.jobNo && d.jobNo === j.jobNo)))
+                .map((job: any, i: number) => (
                 <div
                   key={job.id || i}
                   className="bg-brand-50/50 rounded-lg px-3 py-2.5 border border-brand-100/50"

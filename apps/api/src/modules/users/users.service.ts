@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from '../../common/providers/prisma.service';
 import { InboxGateway } from '../inbox-gateway/inbox-gateway.gateway';
@@ -475,6 +475,46 @@ export class UsersService {
     } catch (err: any) {
       this.logger.warn(`IRIS Jobs lookup failed: ${err.message}`);
       return { jobs: [], matched: false, reason: 'API error' };
+    }
+  }
+
+  /**
+   * Job cards of this customer (by phone) as iris-job's staff card shows them:
+   * payment state, day-of team lead, menu choice, customer page link.
+   * Read-only — editing stays in iris-job. Upcoming + last 30 days.
+   */
+  async getCustomerJobDetails(customerId: string) {
+    const customer = await this.prisma.customer.findUnique({
+      where: { id: customerId },
+      select: { phoneNumber: true },
+    });
+    const phone = customer?.phoneNumber?.replace(/\D/g, '');
+    if (!phone) return { jobs: [], reason: 'No phone number' };
+    try {
+      const resp = await axios.get('https://iris-job.vercel.app/api/external/job-details', {
+        params: { phone },
+        headers: { 'X-API-Key': this.getJobsApiKey() },
+        timeout: 15000,
+      });
+      return { jobs: Array.isArray(resp.data) ? resp.data : [] };
+    } catch (err: any) {
+      this.logger.warn(`IRIS Jobs job-details failed: ${err.message}`);
+      return { jobs: [], reason: 'API error' };
+    }
+  }
+
+  /** The customer's job page link (/my/:token) — iris-job mints it on first use. */
+  async getJobViewLink(jobPk: number) {
+    try {
+      const resp = await axios.post(
+        `https://iris-job.vercel.app/api/external/jobs/${jobPk}/view-link`,
+        {},
+        { headers: { 'X-API-Key': this.getJobsApiKey() }, timeout: 10000 },
+      );
+      return { url: resp.data?.url as string };
+    } catch (err: any) {
+      this.logger.warn(`IRIS Jobs view-link ${jobPk} failed: ${err.message}`);
+      throw new BadRequestException('สร้างลิงก์หน้างานไม่สำเร็จ');
     }
   }
 

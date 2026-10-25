@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Param, Query, Body, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Param, Query, Body, UseGuards, Req, BadRequestException } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { FirebaseAuthGuard } from '../../common/guards/auth.guard';
 
@@ -60,6 +60,19 @@ export class UsersController {
   @Get(':id/jobs')
   async getCustomerJobs(@Param('id') id: string) {
     return this.usersService.getCustomerJobs(id);
+  }
+
+  /** iris-job staff-card view of this customer's jobs (payment, team lead, menu, page link) */
+  @Get(':id/job-details')
+  getCustomerJobDetails(@Param('id') id: string) {
+    return this.usersService.getCustomerJobDetails(id);
+  }
+
+  @Post(':id/jobs/:pk/view-link')
+  getJobViewLink(@Param('pk') pk: string) {
+    const n = parseInt(pk, 10);
+    if (!Number.isFinite(n)) throw new BadRequestException('invalid job');
+    return this.usersService.getJobViewLink(n);
   }
 
   @Post(':id/job-card')
