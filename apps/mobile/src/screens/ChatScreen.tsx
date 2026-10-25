@@ -24,6 +24,7 @@ import api from '../services/api';
 import ChatBubble from '../components/ChatBubble';
 import ChatInputBar from '../components/ChatInputBar';
 import BookingLinkModal from '../components/booking/BookingLinkModal';
+import AiQuotationModal from '../components/booking/AiQuotationModal';
 import SendMenuModal from '../components/booking/SendMenuModal';
 import { useMessages, type Message } from '../hooks/useMessages';
 
@@ -86,6 +87,7 @@ export default function ChatScreen({ route }: any) {
   const [showQuickReplies, setShowQuickReplies] = useState(false);
   const [showStickers, setShowStickers] = useState(false);
   const [showBookingLink, setShowBookingLink] = useState(false);
+  const [showAiQuote, setShowAiQuote] = useState(false);
   const [showSendMenu, setShowSendMenu] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
   const [showMessageSearch, setShowMessageSearch] = useState(false);
@@ -841,6 +843,19 @@ export default function ChatScreen({ route }: any) {
               style={styles.helperItem}
               onPress={() => {
                 setShowHelper(false);
+                setShowAiQuote(true);
+              }}
+            >
+              <View style={[styles.helperIcon, { backgroundColor: '#f5f3ff' }]}>
+                <Text style={styles.helperIconText}>✨</Text>
+              </View>
+              <Text style={styles.helperLabel}>AI เสนอราคา</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.helperItem}
+              onPress={() => {
+                setShowHelper(false);
                 setShowSendMenu(true);
               }}
             >
@@ -858,6 +873,13 @@ export default function ChatScreen({ route }: any) {
         customer={{ id: docId, oduserId: userId, channel, displayName }}
         onSend={(text) => handleSend(text)}
         onClose={() => setShowBookingLink(false)}
+      />
+
+      <AiQuotationModal
+        visible={showAiQuote}
+        customer={{ id: docId, displayName }}
+        onSent={() => refresh()}
+        onClose={() => setShowAiQuote(false)}
       />
 
       <SendMenuModal

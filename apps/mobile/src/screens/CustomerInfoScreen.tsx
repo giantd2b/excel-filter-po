@@ -29,6 +29,7 @@ import {
 } from '../services/quotations';
 import BookingLinkModal from '../components/booking/BookingLinkModal';
 import AttachQuotationModal from '../components/booking/AttachQuotationModal';
+import AiQuotationModal from '../components/booking/AiQuotationModal';
 import { statusLabel, statusStyle } from '../components/booking/bookingHelpers';
 
 export default function CustomerInfoScreen({ route }: any) {
@@ -53,6 +54,7 @@ export default function CustomerInfoScreen({ route }: any) {
   const [quotations, setQuotations] = useState<CrmQuotation[]>([]);
   const [quotationsLoading, setQuotationsLoading] = useState(false);
   const [showAttachQuote, setShowAttachQuote] = useState(false);
+  const [showAiQuote, setShowAiQuote] = useState(false);
   const [quoteBusy, setQuoteBusy] = useState<string | null>(null); // 'create' | docNo
   const [quoteMsg, setQuoteMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -604,6 +606,9 @@ export default function CustomerInfoScreen({ route }: any) {
             ใบเสนอราคา{quotations.length > 0 ? ` (${quotations.length})` : ''}
           </Text>
           <View style={{ flexDirection: 'row', gap: 12 }}>
+            <TouchableOpacity onPress={() => setShowAiQuote(true)}>
+              <Text style={{ fontSize: 12, color: '#7c3aed', fontWeight: '700' }}>✨ AI</Text>
+            </TouchableOpacity>
             <TouchableOpacity onPress={() => setShowAttachQuote(true)}>
               <Text style={{ fontSize: 12, color: '#64748b', fontWeight: '600' }}>ผูกใบที่มีอยู่</Text>
             </TouchableOpacity>
@@ -675,6 +680,14 @@ export default function CustomerInfoScreen({ route }: any) {
           })
         )}
       </View>
+
+      <AiQuotationModal
+        visible={showAiQuote}
+        customer={{ id: docId, displayName: customer.nickname || displayName || 'ลูกค้า' }}
+        onCreated={reloadQuotations}
+        onSent={reloadQuotations}
+        onClose={() => setShowAiQuote(false)}
+      />
 
       <AttachQuotationModal
         visible={showAttachQuote}

@@ -114,7 +114,7 @@ export function ThaiDatePicker({ value, onChange }: { value: string; onChange: (
 
 export type Area = { tambon: string; amphoe: string; province: string; zip: string };
 
-const parseArea = (row: string): Area => {
+export const parseArea = (row: string): Area => {
   const t = row.split('|');
   return { tambon: t[0], amphoe: t[1], province: t[2], zip: t[3] };
 };

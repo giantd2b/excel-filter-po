@@ -82,6 +82,8 @@ export interface BookingPreset {
   selfInvite?: boolean;
   selfTransport: boolean;
   addons: string[];
+  /** quantity per multi add-on bought more than once; absent = 1 */
+  addonQty?: Record<string, number>;
   note?: string;
   /** true/false fixed by sales; null/omitted = customer chooses */
   wantVat?: boolean | null;
@@ -159,6 +161,8 @@ export interface PricingAddon {
   perUnit?: 'table' | null;
   /** package lines that offer the add-on */
   lines?: string[];
+  /** can be bought more than once (เต็นท์) — quantity travels in BookingPreset.addonQty */
+  multi?: boolean;
 }
 
 export interface MonkOption {
