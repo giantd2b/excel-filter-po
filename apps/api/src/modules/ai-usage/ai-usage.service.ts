@@ -19,6 +19,7 @@ export const AI_FEATURES = [
   { key: 'shadow_replay', label: 'AI ทดสอบ (รันซ้ำ)' },
   { key: 'slip', label: 'ตรวจสลิป' },
   { key: 'suggest', label: 'แนะนำคำตอบ' },
+  { key: 'schedule', label: 'ผู้ช่วยคิวงาน' },
 ] as const;
 
 interface Row {

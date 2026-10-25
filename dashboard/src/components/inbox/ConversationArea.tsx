@@ -19,12 +19,14 @@ import {
   Link2,
   UtensilsCrossed,
   Sparkles,
+  CalendarDays,
 } from "lucide-react";
 import { setCustomerStatus } from "@/lib/api-service";
 import CreateJobModal from "./CreateJobModal";
 import BookingLinkModal from "./BookingLinkModal";
 import SendMenuModal from "./SendMenuModal";
 import AiQuotationModal from "./AiQuotationModal";
+import JobScheduleModal from "./JobScheduleModal";
 
 interface ConversationAreaProps {
   selectedUser: ChatUser | null;
@@ -43,6 +45,7 @@ export function ConversationArea({
   const [showBookingLink, setShowBookingLink] = useState(false);
   const [showSendMenu, setShowSendMenu] = useState(false);
   const [showAiQuote, setShowAiQuote] = useState(false);
+  const [showSchedule, setShowSchedule] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<MessageInputHandle>(null);
@@ -255,6 +258,14 @@ export function ConversationArea({
             สร้างงาน
           </button>
           <button
+            onClick={() => setShowSchedule(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-sky-600 bg-sky-50 hover:bg-sky-100 border border-sky-100 transition-all duration-150"
+            title="เช็คคิวงานจาก iris-job ว่าวันไหนรับงานได้ หรือถามผู้ช่วย AI"
+          >
+            <CalendarDays className="w-3 h-3" />
+            เช็คคิว
+          </button>
+          <button
             onClick={() => setShowBookingLink(true)}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium text-violet-600 bg-violet-50 hover:bg-violet-100 border border-violet-100 transition-all duration-150"
             title="สร้างลิงก์จองงานบุญเฉพาะลูกค้ารายนี้ (ระบุที่มาของ booking/ใบเสนอราคา)"
@@ -439,6 +450,7 @@ export function ConversationArea({
           onSent={onMessageSent}
         />
       )}
+      {showSchedule && <JobScheduleModal onClose={() => setShowSchedule(false)} />}
       {showAiQuote && (
         <AiQuotationModal
           customer={{

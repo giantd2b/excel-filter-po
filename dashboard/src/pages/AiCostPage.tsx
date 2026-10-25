@@ -9,6 +9,7 @@ const FEATURE_COLOR: Record<string, string> = {
   shadow_replay: "#1baf7a",
   slip: "#eda100",
   suggest: "#e87ba4",
+  schedule: "#7c5cd6",
 };
 const FALLBACK_COLOR = "#94a3b8";
 

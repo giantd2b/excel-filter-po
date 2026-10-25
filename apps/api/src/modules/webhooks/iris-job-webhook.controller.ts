@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
 import { UsersService } from '../users/users.service';
+import { JobScheduleService } from '../job-schedule/job-schedule.service';
 
 const MAX_SKEW_MS = 5 * 60 * 1000;
 
@@ -24,7 +25,10 @@ const MAX_SKEW_MS = 5 * 60 * 1000;
 export class IrisJobWebhookController {
   private readonly logger = new Logger(IrisJobWebhookController.name);
 
-  constructor(private users: UsersService) {}
+  constructor(
+    private users: UsersService,
+    private schedule: JobScheduleService,
+  ) {}
 
   @Post()
   @HttpCode(200)
@@ -43,6 +47,9 @@ export class IrisJobWebhookController {
     if (!ts || Math.abs(Date.now() - ts) > MAX_SKEW_MS) {
       throw new UnauthorizedException('stale timestamp');
     }
+
+    // any job change can shift a day's load — drop cached คิวงาน ranges
+    this.schedule.invalidate();
 
     const telno: string = req.body?.job?.telno ?? '';
     if (!telno || telno === 'no-number') return { ok: true, action: 'no-phone' };

@@ -1073,3 +1073,70 @@ export interface AiUsageReport {
 export async function getAiUsage(from: string, to: string) {
   return api.get<AiUsageReport>(`/ai-usage?from=${from}&to=${to}`);
 }
+
+// ─── คิวงาน (job schedule from iris-job) ─────────────────────────────────
+
+export type JobDayStatus = "free" | "busy" | "full" | "closed" | "open";
+export interface JobCapacity {
+  maxPerDay: number | null;
+  perType: Record<string, number>;
+  overrides: Record<string, { max?: number | null; closed?: boolean; note?: string }>;
+}
+export interface JobScheduleTypeRow {
+  type: string;
+  count: number;
+  /** admins only */
+  revenue?: number;
+  guest: number;
+  monk: number;
+  max: number | null;
+  remaining: number | null;
+}
+export interface JobScheduleDay {
+  date: string;
+  weekday: string;
+  total: number;
+  revenue?: number;
+  guest: number;
+  monk: number;
+  max: number | null;
+  remaining: number | null;
+  status: JobDayStatus;
+  note: string | null;
+  byType: JobScheduleTypeRow[];
+}
+export interface JobScheduleReport {
+  from: string;
+  to: string;
+  capacity: JobCapacity;
+  types: string[];
+  totals: { jobs: number; revenue?: number; freeDays: number; fullDays: number };
+  days: JobScheduleDay[];
+}
+export interface JobScheduleJob {
+  jobNo: string | null;
+  job: string | null;
+  date: string;
+  eventTime: string | null;
+  type: string | null;
+  foodType: string | null;
+  city: string | null;
+  location: string | null;
+  revenue?: number | null;
+  guest: number | null;
+  monk: number | null;
+}
+
+/** from / to are Bangkok dates (YYYY-MM-DD, inclusive) */
+export async function getJobSchedule(from: string, to: string) {
+  return api.get<JobScheduleReport>(`/job-schedule?from=${from}&to=${to}`);
+}
+export async function getJobScheduleDay(date: string) {
+  return api.get<JobScheduleDay & { jobs: JobScheduleJob[] }>(`/job-schedule/day/${date}`);
+}
+export async function saveJobCapacity(cap: JobCapacity) {
+  return api.put<JobCapacity>(`/job-schedule/capacity`, cap);
+}
+export async function askJobSchedule(question: string) {
+  return api.post<{ answer: string; days: JobScheduleDay[]; model: string }>(`/job-schedule/ask`, { question });
+}

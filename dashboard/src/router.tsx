@@ -23,6 +23,7 @@ const BookingsPage = lazy(() => import("@/pages/BookingsPage"));
 const QuoteMatchPage = lazy(() => import("@/pages/QuoteMatchPage"));
 const AiShadowPage = lazy(() => import("@/pages/AiShadowPage"));
 const AiCostPage = lazy(() => import("@/pages/AiCostPage"));
+const JobSchedulePage = lazy(() => import("@/pages/JobSchedulePage"));
 
 function PageLoader() {
   return (
@@ -62,6 +63,10 @@ export const router = createBrowserRouter([
       {
         path: "ai-shadow",
         element: <SuspenseWrapper><AiShadowPage /></SuspenseWrapper>,
+      },
+      {
+        path: "job-schedule",
+        element: <SuspenseWrapper><JobSchedulePage /></SuspenseWrapper>,
       },
       {
         path: "ai-cost",
