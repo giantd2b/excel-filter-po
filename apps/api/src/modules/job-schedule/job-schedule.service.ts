@@ -11,11 +11,47 @@ const BUSY_RATIO = 0.7;
 const NO_TYPE = 'ไม่ระบุ';
 const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
-/** Daily job ceiling. null = no limit; overrides are per Bangkok date. */
+/** 7 slots, Sunday first (JS getUTCDay order); null = fall back to the plain default */
+export type WeekRow = (number | null)[];
+
+/**
+ * Allotment, hotel-style. For a date, a package (iris-job job type) gets the
+ * first of: that date's override → its weekday default → the plain default.
+ * Total per day works the same way; with no total set anywhere, the day's
+ * ceiling is the sum of its package allotments. null = no limit.
+ */
 export interface JobCapacity {
   maxPerDay: number | null;
   perType: Record<string, number>;
-  overrides: Record<string, { max?: number | null; closed?: boolean; note?: string }>;
+  weekly: { total: WeekRow; perType: Record<string, WeekRow> };
+  overrides: Record<
+    string,
+    { max?: number | null; closed?: boolean; note?: string; perType?: Record<string, number> }
+  >;
+}
+
+/** The allotment that applies on one date */
+export function resolveAllotment(cap: JobCapacity, date: string) {
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const ov = cap.overrides[date];
+  const types = new Set([
+    ...Object.keys(cap.perType),
+    ...Object.keys(cap.weekly.perType),
+    ...Object.keys(ov?.perType || {}),
+  ]);
+  const perType: Record<string, number> = {};
+  for (const t of types) {
+    const v = ov?.perType?.[t] ?? cap.weekly.perType[t]?.[dow] ?? cap.perType[t] ?? null;
+    if (v !== null && v !== undefined) perType[t] = v;
+  }
+  const explicit = ov?.max ?? cap.weekly.total[dow] ?? cap.maxPerDay ?? null;
+  const sum = Object.values(perType).reduce((a, b) => a + b, 0);
+  return {
+    closed: !!ov?.closed,
+    note: ov?.note || null,
+    max: explicit ?? (Object.keys(perType).length ? sum : null),
+    perType,
+  };
 }
 
 /** free < 70% · busy ≥ 70% · full ≥ max · closed by override · open = no ceiling set */
@@ -74,13 +110,56 @@ interface RawSchedule {
   jobs?: ScheduleJob[];
 }
 
-const EMPTY: JobCapacity = { maxPerDay: null, perType: {}, overrides: {} };
+const emptyWeek = (): WeekRow => [null, null, null, null, null, null, null];
+const EMPTY = (): JobCapacity => ({ maxPerDay: null, perType: {}, weekly: { total: emptyWeek(), perType: {} }, overrides: {} });
 
 /** Positive integer or null */
 const limit = (v: unknown): number | null => {
   const n = Number(v);
-  return v === null || v === undefined || v === '' || !Number.isFinite(n) || n < 0 ? null : Math.floor(n);
+  return v === null || v === undefined || v === '' || !Number.isFinite(n) || n < 0 ? null : Math.min(999, Math.floor(n));
 };
+const weekRow = (v: unknown): WeekRow => {
+  const arr = Array.isArray(v) ? v : [];
+  return Array.from({ length: 7 }, (_, i) => limit(arr[i]));
+};
+/** { type: n } with blanks dropped */
+const typeCounts = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const [t, n] of Object.entries((v && typeof v === 'object' ? v : {}) as Record<string, unknown>)) {
+    const x = limit(n);
+    if (t.trim() && x !== null) out[t.trim().slice(0, 100)] = x;
+  }
+  return out;
+};
+
+/** Validates and normalises a stored or submitted capacity (older shapes have no `weekly`) */
+function normaliseCapacity(v: any): JobCapacity {
+  const weeklyPerType: Record<string, WeekRow> = {};
+  for (const [t, row] of Object.entries((v?.weekly?.perType || {}) as Record<string, unknown>)) {
+    const r = weekRow(row);
+    if (t.trim() && r.some((x) => x !== null)) weeklyPerType[t.trim().slice(0, 100)] = r;
+  }
+  const overrides: JobCapacity['overrides'] = {};
+  for (const [d, o] of Object.entries((v?.overrides || {}) as Record<string, any>)) {
+    if (!DAY.test(d) || !o) continue;
+    const max = limit(o.max);
+    const note = typeof o.note === 'string' ? o.note.trim().slice(0, 200) : '';
+    const perType = typeCounts(o.perType);
+    if (!o.closed && max === null && !note && !Object.keys(perType).length) continue;
+    overrides[d] = {
+      ...(o.closed ? { closed: true } : {}),
+      ...(max !== null ? { max } : {}),
+      ...(note ? { note } : {}),
+      ...(Object.keys(perType).length ? { perType } : {}),
+    };
+  }
+  return {
+    maxPerDay: limit(v?.maxPerDay),
+    perType: typeCounts(v?.perType),
+    weekly: { total: weekRow(v?.weekly?.total), perType: weeklyPerType },
+    overrides,
+  };
+}
 
 /**
  * "คิวงาน" — per-day job load from iris-job vs. a configurable daily ceiling,
@@ -140,30 +219,16 @@ export class JobScheduleService {
 
   async getCapacity(): Promise<JobCapacity> {
     const row = await this.prisma.systemSetting.findUnique({ where: { key: CAPACITY_KEY } });
-    if (!row) return { ...EMPTY };
+    if (!row) return EMPTY();
     try {
-      const v = JSON.parse(row.value);
-      return { maxPerDay: limit(v.maxPerDay), perType: v.perType || {}, overrides: v.overrides || {} };
+      return normaliseCapacity(JSON.parse(row.value));
     } catch {
-      return { ...EMPTY };
+      return EMPTY();
     }
   }
 
   async saveCapacity(input: Partial<JobCapacity>): Promise<JobCapacity> {
-    const perType: Record<string, number> = {};
-    for (const [t, v] of Object.entries(input.perType || {})) {
-      const n = limit(v);
-      if (t.trim() && n !== null) perType[t.trim()] = n;
-    }
-    const overrides: JobCapacity['overrides'] = {};
-    for (const [d, o] of Object.entries(input.overrides || {})) {
-      if (!DAY.test(d) || !o) continue;
-      const max = limit(o.max);
-      const note = typeof o.note === 'string' ? o.note.trim().slice(0, 200) : '';
-      if (!o.closed && max === null && !note) continue;
-      overrides[d] = { ...(o.closed ? { closed: true } : {}), ...(max !== null ? { max } : {}), ...(note ? { note } : {}) };
-    }
-    const value: JobCapacity = { maxPerDay: limit(input.maxPerDay), perType, overrides };
+    const value = normaliseCapacity(input);
     await this.prisma.systemSetting.upsert({
       where: { key: CAPACITY_KEY },
       create: { key: CAPACITY_KEY, value: JSON.stringify(value) },
@@ -187,7 +252,8 @@ export class JobScheduleService {
     const [raw, cap] = await Promise.all([this.fetchRange(from, to), this.getCapacity()]);
 
     const byDate = new Map<string, RawSchedule['days']>();
-    const types = new Set<string>(Object.keys(cap.perType));
+    const types = new Set<string>([...Object.keys(cap.perType), ...Object.keys(cap.weekly.perType)]);
+    for (const o of Object.values(cap.overrides)) for (const t of Object.keys(o.perType || {})) types.add(t);
     for (const r of raw.days) {
       const t = r.type || NO_TYPE;
       types.add(t);
@@ -198,8 +264,8 @@ export class JobScheduleService {
     for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 86400000) {
       const date = new Date(t).toISOString().slice(0, 10);
       const rows = byDate.get(date) || [];
-      const ov = cap.overrides[date];
-      const max = ov?.max ?? cap.maxPerDay;
+      const allot = resolveAllotment(cap, date);
+      const max = allot.max;
       const total = rows.reduce((a, r) => a + r.count, 0);
       // rows arrive per (type, foodType) — merge into types with their food styles inside
       const typeMap = new Map<string, ScheduleTypeRow>();
@@ -208,7 +274,7 @@ export class JobScheduleService {
         const type = r.type as string;
         const food = r.foodType || NO_TYPE;
         const revenue = Number(r.revenue) || 0;
-        const tmax = cap.perType[type] ?? null;
+        const tmax = allot.closed ? 0 : allot.perType[type] ?? null;
         const row = typeMap.get(type) || { type, count: 0, revenue: 0, guest: 0, monk: 0, max: tmax, remaining: tmax, foods: [] };
         row.count += r.count;
         row.revenue += revenue;
@@ -223,8 +289,9 @@ export class JobScheduleService {
         f.guest += r.guest;
         foodMap.set(food, f);
       }
-      // per-type ceilings with no jobs yet still show their room
-      for (const [type, tmax] of Object.entries(cap.perType)) {
+      // packages with an allotment but no jobs yet still show their room
+      for (const [type, a] of Object.entries(allot.perType)) {
+        const tmax = allot.closed ? 0 : a;
         if (!typeMap.has(type)) typeMap.set(type, { type, count: 0, revenue: 0, guest: 0, monk: 0, max: tmax, remaining: tmax, foods: [] });
       }
       const byCount = <T extends { count: number }>(key: (x: T) => string) => (a: T, b: T) =>
@@ -234,7 +301,7 @@ export class JobScheduleService {
       const byFood = [...foodMap.values()].sort(byCount<ScheduleFoodRow>((x) => x.foodType));
 
       let status: DayStatus;
-      if (ov?.closed) status = 'closed';
+      if (allot.closed) status = 'closed';
       else if (max === null) status = 'open';
       else if (total >= max) status = 'full';
       else if (total >= max * BUSY_RATIO) status = 'busy';
@@ -247,10 +314,10 @@ export class JobScheduleService {
         revenue: byType.reduce((a, b) => a + b.revenue, 0),
         guest: byType.reduce((a, b) => a + b.guest, 0),
         monk: byType.reduce((a, b) => a + b.monk, 0),
-        max: ov?.closed ? 0 : max,
-        remaining: ov?.closed ? 0 : max === null ? null : Math.max(0, max - total),
+        max: allot.closed ? 0 : max,
+        remaining: allot.closed ? 0 : max === null ? null : Math.max(0, max - total),
         status,
-        note: ov?.note || null,
+        note: allot.note,
         byType,
         byFood,
       });

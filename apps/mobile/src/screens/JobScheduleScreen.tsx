@@ -148,7 +148,8 @@ export default function JobScheduleScreen() {
 
   const [y, m] = month.split('-').map(Number);
   const monthAgg = aggregateDays(data?.days || []);
-  const noCeiling = data && data.capacity.maxPerDay === null && Object.keys(data.capacity.overrides || {}).length === 0;
+  // no ceiling anywhere in the month → statuses can't say "full"
+  const noCeiling = !!data && data.days.every((d) => d.max === null && d.status !== 'closed');
 
   return (
     <KeyboardAvoidingView
@@ -186,7 +187,7 @@ export default function JobScheduleScreen() {
         {noCeiling && (
           <View style={styles.warn}>
             <Text style={styles.warnText}>
-              ยังไม่ได้ตั้งเพดานงานต่อวัน — บอกได้แค่จำนวนงาน ตั้งเพดานได้ในเว็บ (คิวงาน → ตั้งเพดานงาน)
+              ยังไม่ได้ตั้ง Allotment (โควตารับงานต่อวัน) — บอกได้แค่จำนวนงาน ตั้งได้ในเว็บ (คิวงาน → ตั้งค่า Allotment)
             </Text>
           </View>
         )}

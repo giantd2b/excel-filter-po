@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2, RefreshCw, Settings2, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Loader2, RefreshCw, Settings2 } from "lucide-react";
+import AllotmentEditor from "@/components/schedule/AllotmentEditor";
 import { useAdmin } from "@/context/AdminContext";
-import { getJobSchedule, saveJobCapacity, type JobCapacity, type JobScheduleReport } from "@/lib/api-service";
+import { getJobSchedule, type JobScheduleReport } from "@/lib/api-service";
 import {
   ScheduleCalendar,
   ScheduleAsk,
@@ -62,7 +63,8 @@ export default function JobSchedulePage() {
   const [y, m] = month.split("-").map(Number);
   // per-type (with food styles) and per-food totals of the month
   const monthAgg = aggregateDays(data?.days || []);
-  const noCeiling = data && data.capacity.maxPerDay === null && Object.keys(data.capacity.overrides).length === 0;
+  // no ceiling anywhere in the month → statuses can't say "full"
+  const noCeiling = !!data && data.days.every((d) => d.max === null && d.status !== "closed");
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
@@ -82,7 +84,7 @@ export default function JobSchedulePage() {
               onClick={() => setShowSettings(true)}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50"
             >
-              <Settings2 className="w-4 h-4" /> ตั้งเพดานงาน
+              <Settings2 className="w-4 h-4" /> ตั้งค่า Allotment
             </button>
           )}
           <button
@@ -98,7 +100,7 @@ export default function JobSchedulePage() {
 
       {noCeiling && !isAgent && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-          ยังไม่ได้ตั้งเพดานงานต่อวัน ระบบจึงบอกได้แค่จำนวนงาน ยังบอกไม่ได้ว่าวันไหนเต็ม — กด "ตั้งเพดานงาน" เพื่อเริ่มใช้
+          ยังไม่ได้ตั้ง Allotment (โควตารับงานต่อวัน) ระบบจึงบอกได้แค่จำนวนงาน ยังบอกไม่ได้ว่าวันไหนเต็ม — กด "ตั้งค่า Allotment" เพื่อเริ่มใช้
         </div>
       )}
 
@@ -179,9 +181,10 @@ export default function JobSchedulePage() {
       </div>
 
       {showSettings && data && (
-        <CapacitySettings
+        <AllotmentEditor
           initial={data.capacity}
           types={data.types}
+          startMonth={month}
           onClose={() => setShowSettings(false)}
           onSaved={() => {
             setShowSettings(false);
@@ -189,166 +192,6 @@ export default function JobSchedulePage() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-function CapacitySettings({
-  initial,
-  types,
-  onClose,
-  onSaved,
-}: {
-  initial: JobCapacity;
-  types: string[];
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [maxPerDay, setMaxPerDay] = useState(initial.maxPerDay?.toString() ?? "");
-  const [perType, setPerType] = useState<Record<string, string>>(() =>
-    Object.fromEntries(types.map((t) => [t, initial.perType[t]?.toString() ?? ""])),
-  );
-  const [overrides, setOverrides] = useState(() =>
-    Object.entries(initial.overrides)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, o]) => ({ date, closed: !!o.closed, max: o.max?.toString() ?? "", note: o.note ?? "" })),
-  );
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const today = bkkDay(Date.now());
-
-  const save = async () => {
-    setSaving(true);
-    setError("");
-    try {
-      const num = (s: string) => (s.trim() === "" ? null : Number(s));
-      await saveJobCapacity({
-        maxPerDay: num(maxPerDay),
-        perType: Object.fromEntries(
-          Object.entries(perType).filter(([, v]) => v.trim() !== "").map(([t, v]) => [t, Number(v)]),
-        ),
-        overrides: Object.fromEntries(
-          overrides.filter((o) => o.date).map((o) => [o.date, { closed: o.closed, max: num(o.max), note: o.note }]),
-        ),
-      });
-      onSaved();
-    } catch (e: any) {
-      setError(e?.message || "บันทึกไม่สำเร็จ");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const input = "w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200";
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl bg-white shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-          <div className="font-semibold text-slate-800">ตั้งเพดานงาน</div>
-          <button onClick={onClose} className="p-1 rounded hover:bg-slate-100">
-            <X className="w-4 h-4 text-slate-500" />
-          </button>
-        </div>
-        <div className="space-y-5 p-4">
-          <div>
-            <label className="text-[13px] font-medium text-slate-700">รับงานได้สูงสุดต่อวัน (รวมทุกประเภท)</label>
-            <input
-              type="number"
-              min={0}
-              value={maxPerDay}
-              onChange={(e) => setMaxPerDay(e.target.value)}
-              placeholder="เว้นว่าง = ไม่จำกัด"
-              className={`${input} mt-1`}
-            />
-          </div>
-
-          <div>
-            <div className="text-[13px] font-medium text-slate-700">เพดานแยกตามประเภทงาน (ไม่บังคับ)</div>
-            <div className="text-[11px] text-slate-400 mb-1.5">เช่น งานสงฆ์รับได้ไม่เกิน 3 งาน/วัน เพราะทีมพิธีมีจำกัด</div>
-            <div className="space-y-1.5">
-              {types.map((t) => (
-                <div key={t} className="flex items-center gap-2">
-                  <TypeDot type={t} />
-                  <span className="flex-1 text-[13px] text-slate-600">{t}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    value={perType[t] ?? ""}
-                    onChange={(e) => setPerType({ ...perType, [t]: e.target.value })}
-                    placeholder="-"
-                    className={`${input} w-24`}
-                  />
-                </div>
-              ))}
-              {types.length === 0 && <div className="text-[12px] text-slate-400">ยังไม่พบประเภทงานในเดือนนี้</div>}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="text-[13px] font-medium text-slate-700">วันพิเศษ / ปิดรับ</div>
-              <button
-                onClick={() => setOverrides([...overrides, { date: today, closed: true, max: "", note: "" }])}
-                className="inline-flex items-center gap-1 text-[12px] text-brand-600 hover:text-brand-700"
-              >
-                <Plus className="w-3.5 h-3.5" /> เพิ่มวัน
-              </button>
-            </div>
-            <div className="space-y-2 mt-1.5">
-              {overrides.map((o, i) => {
-                const set = (patch: Partial<typeof o>) =>
-                  setOverrides(overrides.map((x, j) => (j === i ? { ...x, ...patch } : x)));
-                return (
-                  <div key={i} className="rounded-lg border border-slate-200 p-2 space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <input type="date" value={o.date} onChange={(e) => set({ date: e.target.value })} className={`${input} w-40`} />
-                      <span className="text-[12px] text-slate-400">{o.date ? fmtDay(o.date) : ""}</span>
-                      <button onClick={() => setOverrides(overrides.filter((_, j) => j !== i))} className="ml-auto p-1 rounded hover:bg-slate-100">
-                        <Trash2 className="w-4 h-4 text-slate-400" />
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-3 text-[13px]">
-                      <label className="inline-flex items-center gap-1.5">
-                        <input type="checkbox" checked={o.closed} onChange={(e) => set({ closed: e.target.checked })} />
-                        ปิดรับงาน
-                      </label>
-                      {!o.closed && (
-                        <input
-                          type="number"
-                          min={0}
-                          value={o.max}
-                          onChange={(e) => set({ max: e.target.value })}
-                          placeholder="เพดานวันนี้"
-                          className={`${input} w-28`}
-                        />
-                      )}
-                    </div>
-                    <input value={o.note} onChange={(e) => set({ note: e.target.value })} placeholder="หมายเหตุ เช่น หยุดสงกรานต์" className={input} />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {error && <div className="text-[13px] text-red-600">{error}</div>}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
-          <button onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">
-            ยกเลิก
-          </button>
-          <button
-            onClick={save}
-            disabled={saving}
-            className="inline-flex items-center gap-1 rounded-lg bg-brand-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-          >
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />} บันทึก
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

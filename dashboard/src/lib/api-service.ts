@@ -1125,10 +1125,20 @@ export async function getAiUsage(from: string, to: string) {
 // ─── คิวงาน (job schedule from iris-job) ─────────────────────────────────
 
 export type JobDayStatus = "free" | "busy" | "full" | "closed" | "open";
+/** 7 slots, Sunday first; null = use the plain default */
+export type JobWeekRow = (number | null)[];
+/**
+ * Allotment (hotel-style). Per package on a date: date override → weekday default
+ * → plain default. With no total set anywhere, a day's ceiling = sum of its package allotments.
+ */
 export interface JobCapacity {
   maxPerDay: number | null;
   perType: Record<string, number>;
-  overrides: Record<string, { max?: number | null; closed?: boolean; note?: string }>;
+  weekly: { total: JobWeekRow; perType: Record<string, JobWeekRow> };
+  overrides: Record<
+    string,
+    { max?: number | null; closed?: boolean; note?: string; perType?: Record<string, number> }
+  >;
 }
 export interface JobScheduleTypeRow {
   type: string;
