@@ -856,6 +856,19 @@ export default function ChatScreen({ route }: any) {
               style={styles.helperItem}
               onPress={() => {
                 setShowHelper(false);
+                navigation.navigate('JobSchedule');
+              }}
+            >
+              <View style={[styles.helperIcon, { backgroundColor: '#e0f2fe' }]}>
+                <Text style={styles.helperIconText}>📅</Text>
+              </View>
+              <Text style={styles.helperLabel}>เช็คคิว</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.helperItem}
+              onPress={() => {
+                setShowHelper(false);
                 setShowSendMenu(true);
               }}
             >

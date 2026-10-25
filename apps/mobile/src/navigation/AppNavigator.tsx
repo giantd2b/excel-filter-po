@@ -20,6 +20,7 @@ import QuickRepliesScreen from '../screens/QuickRepliesScreen';
 import AdminsScreen from '../screens/AdminsScreen';
 import BookingsScreen from '../screens/BookingsScreen';
 import BookingPricingScreen from '../screens/BookingPricingScreen';
+import JobScheduleScreen from '../screens/JobScheduleScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -237,6 +238,15 @@ export default function AppNavigator() {
               ...stackHeaderStyle,
               headerShown: true,
               headerTitle: 'ราคาแพ็กเกจ',
+            }}
+          />
+          <Stack.Screen
+            name="JobSchedule"
+            component={JobScheduleScreen}
+            options={{
+              ...stackHeaderStyle,
+              headerShown: true,
+              headerTitle: 'คิวงาน',
             }}
           />
         </>

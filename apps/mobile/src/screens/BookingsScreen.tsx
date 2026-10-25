@@ -218,9 +218,14 @@ export default function BookingsScreen() {
             <Text style={styles.screenSub}>{total} รายการ · หน้าจองสาธารณะ /booking ↗</Text>
           </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.headerBtn} onPress={() => navigation.navigate('BookingPricing')}>
-          <Text style={styles.headerBtnText}>💰 ราคาแพ็กเกจ</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TouchableOpacity style={styles.headerBtn} onPress={() => navigation.navigate('JobSchedule')}>
+            <Text style={styles.headerBtnText}>📅 คิวงาน</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.headerBtn} onPress={() => navigation.navigate('BookingPricing')}>
+            <Text style={styles.headerBtnText}>💰 ราคา</Text>
+          </TouchableOpacity>
+        </View>
       </View>
       <FlatList
         data={bookings}

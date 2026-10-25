@@ -121,6 +121,12 @@ export default function SettingsScreen() {
             <Text style={styles.menuChevron}>›</Text>
           </TouchableOpacity>
           <View style={styles.menuDivider} />
+          <TouchableOpacity style={styles.menuRow} onPress={() => navigation.navigate('JobSchedule')}>
+            <Text style={styles.menuIcon}>📅</Text>
+            <Text style={styles.menuLabel}>คิวงาน</Text>
+            <Text style={styles.menuChevron}>›</Text>
+          </TouchableOpacity>
+          <View style={styles.menuDivider} />
           <TouchableOpacity style={styles.menuRow} onPress={() => navigation.navigate('SlipReport')}>
             <Text style={styles.menuIcon}>🧾</Text>
             <Text style={styles.menuLabel}>รายงานสลิป</Text>
