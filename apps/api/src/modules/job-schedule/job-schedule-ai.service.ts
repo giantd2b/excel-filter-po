@@ -117,8 +117,10 @@ ${withRevenue ? '- ตอบมูลค่างานได้เมื่อ�
             .trim();
           this.aiUsage.record('schedule', MODEL, usage, Date.now() - started);
           // chips: fetched days the answer mentions ("15 พ.ย." or ISO date)
+          // digit boundary so "5 พ.ย." doesn't match inside "15 พ.ย."
           const mentions = (d: ScheduleDay) =>
-            answer.includes(d.date) || answer.includes(`${Number(d.date.slice(8))} ${THAI_MONTHS[Number(d.date.slice(5, 7)) - 1]}`);
+            answer.includes(d.date) ||
+            new RegExp(`(^|[^0-9])${Number(d.date.slice(8))} ${THAI_MONTHS[Number(d.date.slice(5, 7)) - 1].replace(/\./g, '\\.')}`).test(answer);
           const days = [...referenced.values()].filter(mentions).sort((a, b) => a.date.localeCompare(b.date));
           return { answer: answer || 'ไม่ได้คำตอบจาก AI', days: days.slice(0, 14), model: MODEL };
         }
