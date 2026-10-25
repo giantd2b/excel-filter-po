@@ -252,7 +252,7 @@ export class AiQuotationService {
       const anthropic = new Anthropic();
       const res = await anthropic.messages.create({
         model: MODEL,
-        max_tokens: 4000,
+        max_tokens: 8000,
         system: [
           { type: 'text', text: RULES },
           { type: 'text', text: `${knowledge}\n\n${catalog}`, cache_control: { type: 'ephemeral' } },
