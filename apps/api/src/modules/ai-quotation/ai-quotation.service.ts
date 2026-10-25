@@ -520,16 +520,19 @@ export class AiQuotationService {
     });
     const res = await this.flowAccount.createQuotation(payload);
     const docNo: string = res.data.docNo;
+    // flowaccount-app sends grandTotal as a decimal string ("21990.00")
+    const total = res.data.grandTotal != null ? Number(res.data.grandTotal) : NaN;
+    const grandTotal = Number.isFinite(total) ? total : null;
     await this.prisma.aiQuotationDraft.update({
       where: { id: draftId },
-      data: { finalInput: dto as any, docNo, grandTotal: res.data.grandTotal ?? null, confirmedAt: new Date() },
+      data: { finalInput: dto as any, docNo, grandTotal, confirmedAt: new Date() },
     });
     await this.quotations.refreshOne(docNo).catch(() => null);
     return {
       docNo,
       editUrl: `${this.flowAccount.appUrl}/quotations/${encodeURIComponent(docNo)}/edit`,
       publicUrl: (res.data.publicUrl as string) || null,
-      grandTotal: res.data.grandTotal ?? est.grandTotal,
+      grandTotal: grandTotal ?? est.grandTotal,
       reused: !!res.reused,
       warnings: (res.warnings || []) as string[],
     };
