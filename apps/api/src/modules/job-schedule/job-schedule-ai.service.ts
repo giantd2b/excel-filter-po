@@ -12,7 +12,7 @@ const GET_SCHEDULE: Anthropic.Tool = {
   name: 'get_schedule',
   description:
     'ดึงคิวงานรายวันจากระบบตารางงาน (iris-job) ช่วง from..to (รวมทั้งสองวัน, ปี ค.ศ. YYYY-MM-DD, ไม่เกิน 400 วัน). ' +
-    'คืนแต่ละวัน: จำนวนงาน/เพดาน/ที่เหลือ/สถานะ และแยกตามประเภทงาน (จำนวน, แขก, พระ, มูลค่าถ้ามีสิทธิ์). ' +
+    'คืนแต่ละวัน: จำนวนงาน/เพดาน/ที่เหลือ/สถานะ และแยกตามประเภทงาน (จำนวน, แขก, พระ, มูลค่าถ้ามีสิทธิ์, รูปแบบอาหารในวงเล็บปีกกา). ' +
     'วันที่ไม่ได้อยู่ในผลลัพธ์ = ไม่มีงาน.',
   input_schema: {
     type: 'object',
@@ -38,7 +38,8 @@ function describeDays(days: ScheduleDay[], withRevenue: boolean) {
           if (t.guest) parts.push(`แขก ${t.guest}`);
           if (t.monk) parts.push(`พระ ${t.monk}`);
           if (withRevenue && t.revenue) parts.push(baht(t.revenue));
-          return `${t.type} ${parts.join(' ')}`;
+          const foods = t.foods.length ? ` {อาหาร: ${t.foods.map((f) => `${f.foodType} ${f.count}`).join(', ')}}` : '';
+          return `${t.type} ${parts.join(' ')}${foods}`;
         })
         .join('; ');
       const rev = withRevenue && d.revenue ? ` มูลค่า ${baht(d.revenue)}` : '';

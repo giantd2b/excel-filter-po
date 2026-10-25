@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Bot, Copy, Check, Loader2, Send, Users, MapPin, Clock } from "lucide-react";
+import { Bot, Copy, Check, Loader2, Send, Users, MapPin, Clock, ChevronRight, UtensilsCrossed } from "lucide-react";
 import {
   askJobSchedule,
   getJobScheduleDay,
   type JobDayStatus,
   type JobScheduleDay,
+  type JobScheduleFoodRow,
   type JobScheduleJob,
+  type JobScheduleTypeRow,
 } from "@/lib/api-service";
 
 export const THAI_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -141,6 +143,15 @@ export function ScheduleCalendar({
                       {t.count}
                     </span>
                   ))}
+                </div>
+              )}
+              {!compact && d && d.byFood?.some((f) => f.count) && (
+                <div
+                  className="text-[10px] text-slate-500 mt-0.5 truncate"
+                  title={d.byFood.map((f) => `${f.foodType} ${f.count}`).join(" · ")}
+                >
+                  🍽 {d.byFood.slice(0, 2).map((f) => `${f.foodType} ${f.count}`).join(" · ")}
+                  {d.byFood.length > 2 ? " …" : ""}
                 </div>
               )}
               {!compact && d?.revenue ? (
@@ -305,21 +316,8 @@ export function DayDetail({ date }: { date: string }) {
         {data.note && <div className="mt-1 text-[12px] text-amber-700">หมายเหตุ: {data.note}</div>}
       </div>
 
-      {data.byType.length > 0 && (
-        <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
-          {data.byType.map((t) => (
-            <div key={t.type} className="flex items-center gap-2 px-3 py-1.5 text-[13px]">
-              <TypeDot type={t.type} />
-              <span className="flex-1 text-slate-700">{t.type}</span>
-              <span className="font-medium text-slate-800">
-                {t.count}
-                {t.max !== null && <span className="text-slate-400 font-normal">/{t.max}</span>}
-              </span>
-              {t.revenue !== undefined && <span className="w-20 text-right text-slate-500">{fmtBaht(t.revenue)}</span>}
-            </div>
-          ))}
-        </div>
-      )}
+      {data.byType.length > 0 && <TypeBreakdown types={data.byType} />}
+      {data.byFood?.length > 0 && <FoodSummary foods={data.byFood} />}
 
       <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
         <div className="text-[11px] text-slate-500 mb-1">ข้อความตอบลูกค้า</div>
@@ -372,4 +370,115 @@ export function DayDetail({ date }: { date: string }) {
       </div>
     </div>
   );
+}
+
+// ─── Type → food-style breakdown ─────────────────────────────────────────
+
+/** job types; click one to drill down into its food styles (iris-job foodType) */
+export function TypeBreakdown({ types }: { types: JobScheduleTypeRow[] }) {
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (t: string) =>
+    setOpen((cur) => {
+      const next = new Set(cur);
+      if (next.has(t)) next.delete(t);
+      else next.add(t);
+      return next;
+    });
+
+  return (
+    <div className="rounded-lg border border-slate-200 divide-y divide-slate-100">
+      {types.map((t) => {
+        const canOpen = (t.foods?.length || 0) > 0;
+        const isOpen = open.has(t.type);
+        return (
+          <div key={t.type}>
+            <button
+              type="button"
+              disabled={!canOpen}
+              onClick={() => toggle(t.type)}
+              aria-expanded={canOpen ? isOpen : undefined}
+              className="w-full flex items-center gap-2 px-3 py-1.5 text-[13px] text-left hover:bg-slate-50 disabled:hover:bg-transparent disabled:cursor-default"
+            >
+              <ChevronRight
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${canOpen ? "text-slate-400" : "text-transparent"} ${isOpen ? "rotate-90" : ""}`}
+              />
+              <TypeDot type={t.type} />
+              <span className="flex-1 text-slate-700">{t.type}</span>
+              <span className="font-medium text-slate-800">
+                {t.count}
+                {t.max !== null && <span className="text-slate-400 font-normal">/{t.max}</span>}
+              </span>
+              {t.revenue !== undefined && <span className="w-20 text-right text-slate-500">{fmtBaht(t.revenue)}</span>}
+            </button>
+            {isOpen && (
+              <div className="bg-slate-50/70 pb-1">
+                {t.foods.map((f) => (
+                  <div key={f.foodType} className="flex items-center gap-2 pl-11 pr-3 py-1 text-[12px]">
+                    <span className="flex-1 text-slate-600">{f.foodType}</span>
+                    {f.guest > 0 && <span className="text-slate-400">แขก {f.guest}</span>}
+                    <span className="w-6 text-right font-medium text-slate-700">{f.count}</span>
+                    {f.revenue !== undefined && <span className="w-20 text-right text-slate-500">{fmtBaht(f.revenue)}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** food styles across all job types */
+export function FoodSummary({ foods }: { foods: JobScheduleFoodRow[] }) {
+  return (
+    <div>
+      <div className="flex items-center gap-1 text-[12px] font-medium text-slate-500 mb-1.5">
+        <UtensilsCrossed className="w-3.5 h-3.5" /> รูปแบบอาหาร
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {foods.map((f) => (
+          <span key={f.foodType} className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[12px] text-slate-700">
+            {f.foodType} <b className="font-semibold">{f.count}</b>
+            {f.guest > 0 && <span className="text-slate-400"> · แขก {f.guest}</span>}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** sum a range of days into type rows (with their food styles) and food totals */
+export function aggregateDays(days: JobScheduleDay[]) {
+  const addFood = (map: Map<string, JobScheduleFoodRow>, f: JobScheduleFoodRow) => {
+    const cur = map.get(f.foodType) || { foodType: f.foodType, count: 0, guest: 0 };
+    cur.count += f.count;
+    cur.guest += f.guest;
+    if (f.revenue !== undefined) cur.revenue = (cur.revenue || 0) + f.revenue;
+    map.set(f.foodType, cur);
+  };
+  const types = new Map<string, JobScheduleTypeRow>();
+  const typeFoods = new Map<string, Map<string, JobScheduleFoodRow>>();
+  const foods = new Map<string, JobScheduleFoodRow>();
+  for (const d of days) {
+    for (const t of d.byType) {
+      if (!t.count) continue;
+      const cur = types.get(t.type) || { type: t.type, count: 0, guest: 0, monk: 0, max: null, remaining: null, foods: [] };
+      cur.count += t.count;
+      cur.guest += t.guest;
+      cur.monk += t.monk;
+      if (t.revenue !== undefined) cur.revenue = (cur.revenue || 0) + t.revenue;
+      types.set(t.type, cur);
+      const fm = typeFoods.get(t.type) || new Map<string, JobScheduleFoodRow>();
+      for (const f of t.foods || []) {
+        addFood(fm, f);
+        addFood(foods, f);
+      }
+      typeFoods.set(t.type, fm);
+    }
+  }
+  const byCount = <T extends { count: number }>(a: T, b: T) => b.count - a.count;
+  const typeList = [...types.values()].sort(byCount);
+  for (const t of typeList) t.foods = [...(typeFoods.get(t.type)?.values() || [])].sort(byCount);
+  return { types: typeList, foods: [...foods.values()].sort(byCount) };
 }

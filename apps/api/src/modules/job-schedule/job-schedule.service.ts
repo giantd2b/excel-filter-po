@@ -20,6 +20,14 @@ export interface JobCapacity {
 /** free < 70% · busy ≥ 70% · full ≥ max · closed by override · open = no ceiling set */
 export type DayStatus = 'free' | 'busy' | 'full' | 'closed' | 'open';
 
+/** food style (iris-job foodType) inside a job type or a day */
+export interface ScheduleFoodRow {
+  foodType: string;
+  count: number;
+  revenue: number;
+  guest: number;
+}
+
 export interface ScheduleTypeRow {
   type: string;
   count: number;
@@ -28,6 +36,7 @@ export interface ScheduleTypeRow {
   monk: number;
   max: number | null;
   remaining: number | null;
+  foods: ScheduleFoodRow[];
 }
 
 export interface ScheduleDay {
@@ -42,6 +51,7 @@ export interface ScheduleDay {
   status: DayStatus;
   note: string | null;
   byType: ScheduleTypeRow[];
+  byFood: ScheduleFoodRow[];
 }
 
 export interface ScheduleJob {
@@ -59,7 +69,7 @@ export interface ScheduleJob {
 }
 
 interface RawSchedule {
-  days: { date: string; type: string | null; count: number; revenue: number; guest: number; monk: number }[];
+  days: { date: string; type: string | null; foodType?: string | null; count: number; revenue: number; guest: number; monk: number }[];
   jobs?: ScheduleJob[];
 }
 
@@ -173,25 +183,37 @@ export class JobScheduleService {
       const ov = cap.overrides[date];
       const max = ov?.max ?? cap.maxPerDay;
       const total = rows.reduce((a, r) => a + r.count, 0);
-      const byType: ScheduleTypeRow[] = rows.map((r) => {
-        const tmax = cap.perType[r.type as string] ?? null;
-        return {
-          type: r.type as string,
-          count: r.count,
-          revenue: Number(r.revenue) || 0,
-          guest: r.guest,
-          monk: r.monk,
-          max: tmax,
-          remaining: tmax === null ? null : Math.max(0, tmax - r.count),
-        };
-      });
+      // rows arrive per (type, foodType) — merge into types with their food styles inside
+      const typeMap = new Map<string, ScheduleTypeRow>();
+      const foodMap = new Map<string, ScheduleFoodRow>();
+      for (const r of rows) {
+        const type = r.type as string;
+        const food = r.foodType || NO_TYPE;
+        const revenue = Number(r.revenue) || 0;
+        const tmax = cap.perType[type] ?? null;
+        const row = typeMap.get(type) || { type, count: 0, revenue: 0, guest: 0, monk: 0, max: tmax, remaining: tmax, foods: [] };
+        row.count += r.count;
+        row.revenue += revenue;
+        row.guest += r.guest;
+        row.monk += r.monk;
+        row.remaining = tmax === null ? null : Math.max(0, tmax - row.count);
+        row.foods.push({ foodType: food, count: r.count, revenue, guest: r.guest });
+        typeMap.set(type, row);
+        const f = foodMap.get(food) || { foodType: food, count: 0, revenue: 0, guest: 0 };
+        f.count += r.count;
+        f.revenue += revenue;
+        f.guest += r.guest;
+        foodMap.set(food, f);
+      }
       // per-type ceilings with no jobs yet still show their room
       for (const [type, tmax] of Object.entries(cap.perType)) {
-        if (!byType.some((b) => b.type === type)) {
-          byType.push({ type, count: 0, revenue: 0, guest: 0, monk: 0, max: tmax, remaining: tmax });
-        }
+        if (!typeMap.has(type)) typeMap.set(type, { type, count: 0, revenue: 0, guest: 0, monk: 0, max: tmax, remaining: tmax, foods: [] });
       }
-      byType.sort((a, b) => b.count - a.count || a.type.localeCompare(b.type, 'th'));
+      const byCount = <T extends { count: number }>(key: (x: T) => string) => (a: T, b: T) =>
+        b.count - a.count || key(a).localeCompare(key(b), 'th');
+      const byType = [...typeMap.values()].sort(byCount<ScheduleTypeRow>((x) => x.type));
+      for (const t of byType) t.foods.sort(byCount<ScheduleFoodRow>((x) => x.foodType));
+      const byFood = [...foodMap.values()].sort(byCount<ScheduleFoodRow>((x) => x.foodType));
 
       let status: DayStatus;
       if (ov?.closed) status = 'closed';
@@ -212,6 +234,7 @@ export class JobScheduleService {
         status,
         note: ov?.note || null,
         byType,
+        byFood,
       });
     }
 

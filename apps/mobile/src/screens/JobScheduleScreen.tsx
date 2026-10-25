@@ -21,8 +21,10 @@ import {
   getJobScheduleDay,
   type JobDayStatus,
   type JobScheduleDay,
+  type JobScheduleFoodRow,
   type JobScheduleJob,
   type JobScheduleReport,
+  type JobScheduleTypeRow,
 } from '../services/jobSchedule';
 
 const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -110,15 +112,7 @@ export default function JobScheduleScreen() {
   };
 
   const [y, m] = month.split('-').map(Number);
-  const typeTotals = new Map<string, { count: number; revenue: number }>();
-  for (const d of data?.days || []) {
-    for (const t of d.byType) {
-      if (!t.count) continue;
-      const cur = typeTotals.get(t.type) || { count: 0, revenue: 0 };
-      typeTotals.set(t.type, { count: cur.count + t.count, revenue: cur.revenue + (t.revenue || 0) });
-    }
-  }
-  const typeList = [...typeTotals.entries()].sort((a, b) => b[1].count - a[1].count);
+  const monthAgg = aggregateDays(data?.days || []);
   const noCeiling = data && data.capacity.maxPerDay === null && Object.keys(data.capacity.overrides || {}).length === 0;
 
   return (
@@ -198,14 +192,13 @@ export default function JobScheduleScreen() {
                 วันว่าง {data.totals.freeDays} · เต็ม/ปิดรับ {data.totals.fullDays}
               </Text>
             )}
-            {typeList.map(([type, v]) => (
-              <View key={type} style={styles.typeRow}>
-                <Dot type={type} />
-                <Text style={styles.typeName} numberOfLines={1}>{type}</Text>
-                <Text style={styles.typeCount}>{v.count}</Text>
-                {data.totals.revenue !== undefined && <Text style={styles.typeRevenue}>{fmtBaht(v.revenue)}</Text>}
+            {monthAgg.types.length > 0 && (
+              <View style={{ marginTop: 8 }}>
+                <TypeBreakdown types={monthAgg.types} />
+                <Text style={[styles.mutedSmall, { fontWeight: '400', marginTop: 4 }]}>แตะประเภทงานเพื่อดูรูปแบบอาหาร</Text>
               </View>
-            ))}
+            )}
+            {monthAgg.foods.length > 0 && <FoodSummary foods={monthAgg.foods} />}
           </View>
         )}
 
@@ -219,6 +212,114 @@ export default function JobScheduleScreen() {
       </ScrollView>
     </KeyboardAvoidingView>
   );
+}
+
+// ─── Type → food-style breakdown (mirrors JobScheduleParts.tsx) ──────────
+
+/** job types; tap one to drill down into its food styles (iris-job foodType) */
+function TypeBreakdown({ types }: { types: JobScheduleTypeRow[] }) {
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (t: string) =>
+    setOpen((cur) => {
+      const next = new Set(cur);
+      if (next.has(t)) next.delete(t);
+      else next.add(t);
+      return next;
+    });
+
+  return (
+    <View style={styles.box}>
+      {types.map((t, i) => {
+        const canOpen = (t.foods?.length || 0) > 0;
+        const isOpen = open.has(t.type);
+        return (
+          <View key={t.type} style={i > 0 ? styles.divider : undefined}>
+            <TouchableOpacity
+              disabled={!canOpen}
+              onPress={() => toggle(t.type)}
+              activeOpacity={0.6}
+              style={[styles.typeRow, { marginTop: 0, paddingVertical: 8, paddingHorizontal: 10 }]}
+            >
+              <Text style={[styles.chevron, !canOpen && { color: 'transparent' }]}>{isOpen ? '▾' : '▸'}</Text>
+              <Dot type={t.type} />
+              <Text style={styles.typeName} numberOfLines={1}>{t.type}</Text>
+              <Text style={styles.typeCount}>
+                {t.count}
+                {t.max !== null && <Text style={styles.cellMax}>/{t.max}</Text>}
+              </Text>
+              {t.revenue !== undefined && <Text style={styles.typeRevenue}>{fmtBaht(t.revenue)}</Text>}
+            </TouchableOpacity>
+            {isOpen && (
+              <View style={styles.foodList}>
+                {t.foods.map((f) => (
+                  <View key={f.foodType} style={styles.foodRow}>
+                    <Text style={styles.foodName} numberOfLines={1}>{f.foodType}</Text>
+                    {f.guest > 0 && <Text style={styles.foodGuest}>แขก {f.guest}</Text>}
+                    <Text style={styles.foodCount}>{f.count}</Text>
+                    {f.revenue !== undefined && <Text style={styles.typeRevenue}>{fmtBaht(f.revenue)}</Text>}
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** food styles across all job types */
+function FoodSummary({ foods }: { foods: JobScheduleFoodRow[] }) {
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Text style={styles.mutedSmall}>🍽 รูปแบบอาหาร</Text>
+      <View style={styles.chips}>
+        {foods.map((f) => (
+          <View key={f.foodType} style={styles.foodChip}>
+            <Text style={styles.foodChipText}>
+              {f.foodType} <Text style={{ fontWeight: '700' }}>{f.count}</Text>
+              {f.guest > 0 ? <Text style={{ color: '#94a3b8' }}> · แขก {f.guest}</Text> : null}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** sum a range of days into type rows (with their food styles) and food totals */
+function aggregateDays(days: JobScheduleDay[]) {
+  const addFood = (map: Map<string, JobScheduleFoodRow>, f: JobScheduleFoodRow) => {
+    const cur = map.get(f.foodType) || { foodType: f.foodType, count: 0, guest: 0 };
+    cur.count += f.count;
+    cur.guest += f.guest;
+    if (f.revenue !== undefined) cur.revenue = (cur.revenue || 0) + f.revenue;
+    map.set(f.foodType, cur);
+  };
+  const types = new Map<string, JobScheduleTypeRow>();
+  const typeFoods = new Map<string, Map<string, JobScheduleFoodRow>>();
+  const foods = new Map<string, JobScheduleFoodRow>();
+  for (const d of days) {
+    for (const t of d.byType) {
+      if (!t.count) continue;
+      const cur = types.get(t.type) || { type: t.type, count: 0, guest: 0, monk: 0, max: null, remaining: null, foods: [] };
+      cur.count += t.count;
+      cur.guest += t.guest;
+      cur.monk += t.monk;
+      if (t.revenue !== undefined) cur.revenue = (cur.revenue || 0) + t.revenue;
+      types.set(t.type, cur);
+      const fm = typeFoods.get(t.type) || new Map<string, JobScheduleFoodRow>();
+      for (const f of t.foods || []) {
+        addFood(fm, f);
+        addFood(foods, f);
+      }
+      typeFoods.set(t.type, fm);
+    }
+  }
+  const byCount = <T extends { count: number }>(a: T, b: T) => b.count - a.count;
+  const typeList = [...types.values()].sort(byCount);
+  for (const t of typeList) t.foods = [...(typeFoods.get(t.type)?.values() || [])].sort(byCount);
+  return { types: typeList, foods: [...foods.values()].sort(byCount) };
 }
 
 // ─── Calendar ────────────────────────────────────────────────────────────
@@ -420,21 +521,8 @@ function DayDetail({ date }: { date: string }) {
         {!!data.note && <Text style={styles.note}>หมายเหตุ: {data.note}</Text>}
       </View>
 
-      {data.byType.length > 0 && (
-        <View style={styles.box}>
-          {data.byType.map((t, i) => (
-            <View key={t.type} style={[styles.typeRow, i > 0 && styles.divider, { marginTop: 0, paddingVertical: 6, paddingHorizontal: 10 }]}>
-              <Dot type={t.type} />
-              <Text style={styles.typeName} numberOfLines={1}>{t.type}</Text>
-              <Text style={styles.typeCount}>
-                {t.count}
-                {t.max !== null && <Text style={styles.cellMax}>/{t.max}</Text>}
-              </Text>
-              {t.revenue !== undefined && <Text style={styles.typeRevenue}>{fmtBaht(t.revenue)}</Text>}
-            </View>
-          ))}
-        </View>
-      )}
+      {data.byType.length > 0 && <TypeBreakdown types={data.byType} />}
+      {data.byFood?.length > 0 && <FoodSummary foods={data.byFood} />}
 
       <View style={styles.replyBox}>
         <Text style={styles.mutedSmall}>ข้อความตอบลูกค้า</Text>
@@ -532,6 +620,14 @@ const styles = StyleSheet.create({
   typeCount: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
   typeRevenue: { width: 92, textAlign: 'right', fontSize: 12, color: '#64748b' },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  chevron: { width: 12, fontSize: 12, color: '#94a3b8' },
+  foodList: { backgroundColor: '#f8fafc', paddingBottom: 4 },
+  foodRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 40, paddingRight: 10, paddingVertical: 4 },
+  foodName: { flex: 1, fontSize: 12, color: '#475569' },
+  foodGuest: { fontSize: 11, color: '#94a3b8' },
+  foodCount: { minWidth: 20, textAlign: 'right', fontSize: 12, fontWeight: '700', color: '#334155' },
+  foodChip: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  foodChipText: { fontSize: 12, color: '#334155' },
 
   askCard: { backgroundColor: '#f5f3ff', borderRadius: 14, borderWidth: 1, borderColor: '#ddd6fe', padding: 12 },
   askTitle: { fontSize: 14, fontWeight: '700', color: '#6d28d9', marginBottom: 8 },

@@ -7,6 +7,9 @@ import {
   ScheduleAsk,
   DayDetail,
   TypeDot,
+  TypeBreakdown,
+  FoodSummary,
+  aggregateDays,
   STATUS_META,
   THAI_MONTHS_FULL,
   bkkDay,
@@ -48,16 +51,8 @@ export default function JobSchedulePage() {
   };
 
   const [y, m] = month.split("-").map(Number);
-  // per-type totals of the month
-  const typeTotals = new Map<string, { count: number; revenue: number }>();
-  for (const d of data?.days || []) {
-    for (const t of d.byType) {
-      if (!t.count) continue;
-      const cur = typeTotals.get(t.type) || { count: 0, revenue: 0 };
-      typeTotals.set(t.type, { count: cur.count + t.count, revenue: cur.revenue + (t.revenue || 0) });
-    }
-  }
-  const typeList = [...typeTotals.entries()].sort((a, b) => b[1].count - a[1].count);
+  // per-type (with food styles) and per-food totals of the month
+  const monthAgg = aggregateDays(data?.days || []);
   const noCeiling = data && data.capacity.maxPerDay === null && Object.keys(data.capacity.overrides).length === 0;
 
   return (
@@ -146,18 +141,15 @@ export default function JobSchedulePage() {
                   วันว่าง {data.totals.freeDays} · เต็ม/ปิดรับ {data.totals.fullDays}
                 </div>
               )}
-              {typeList.length > 0 && (
-                <div className="mt-3 space-y-1">
-                  {typeList.map(([type, v]) => (
-                    <div key={type} className="flex items-center gap-2 text-[13px]">
-                      <TypeDot type={type} />
-                      <span className="flex-1 text-slate-600">{type}</span>
-                      <span className="font-medium text-slate-800">{v.count}</span>
-                      {data.totals.revenue !== undefined && (
-                        <span className="w-24 text-right text-slate-500">{fmtBaht(v.revenue)}</span>
-                      )}
-                    </div>
-                  ))}
+              {monthAgg.types.length > 0 && (
+                <div className="mt-3">
+                  <TypeBreakdown types={monthAgg.types} />
+                  <div className="text-[11px] text-slate-400 mt-1">กดประเภทงานเพื่อดูรูปแบบอาหาร</div>
+                </div>
+              )}
+              {monthAgg.foods.length > 0 && (
+                <div className="mt-3">
+                  <FoodSummary foods={monthAgg.foods} />
                 </div>
               )}
             </div>

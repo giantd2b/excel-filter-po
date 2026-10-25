@@ -1091,6 +1091,15 @@ export interface JobScheduleTypeRow {
   monk: number;
   max: number | null;
   remaining: number | null;
+  foods: JobScheduleFoodRow[];
+}
+/** food style (iris-job foodType) */
+export interface JobScheduleFoodRow {
+  foodType: string;
+  count: number;
+  /** admins only */
+  revenue?: number;
+  guest: number;
 }
 export interface JobScheduleDay {
   date: string;
@@ -1104,6 +1113,7 @@ export interface JobScheduleDay {
   status: JobDayStatus;
   note: string | null;
   byType: JobScheduleTypeRow[];
+  byFood: JobScheduleFoodRow[];
 }
 export interface JobScheduleReport {
   from: string;
