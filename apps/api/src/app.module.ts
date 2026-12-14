@@ -22,6 +22,7 @@ import { AiShadowModule } from './modules/ai-shadow/ai-shadow.module';
 import { AiQuotationModule } from './modules/ai-quotation/ai-quotation.module';
 import { AiUsageModule } from './modules/ai-usage/ai-usage.module';
 import { JobScheduleModule } from './modules/job-schedule/job-schedule.module';
+import { McpModule } from './modules/mcp/mcp.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { JobScheduleModule } from './modules/job-schedule/job-schedule.module';
     AiQuotationModule,
     AiUsageModule,
     JobScheduleModule,
+    McpModule,
   ],
 })
 export class AppModule {}

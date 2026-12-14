@@ -3,12 +3,14 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module';
+import { WELL_KNOWN_PATHS } from './modules/mcp/oauth.controller';
 
 async function bootstrap() {
   // rawBody: verify HMAC signatures on inbound webhooks (iris-job)
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
 
-  app.setGlobalPrefix('api');
+  // metadata ของ MCP OAuth ต้องอยู่ที่ราก origin (/.well-known/...) ไม่ใช่ใต้ /api
+  app.setGlobalPrefix('api', { exclude: WELL_KNOWN_PATHS });
 
   app.enableCors({
     origin: true,
@@ -48,7 +50,7 @@ async function bootstrap() {
 
     // SPA fallback — serve index.html for all non-API routes
     app.use((req: any, res: any, next: any) => {
-      if (req.path.startsWith('/api') || req.path.startsWith('/inbox') || req.path.startsWith('/socket.io') || req.path.startsWith('/guide') || req.path.startsWith('/open')) {
+      if (req.path.startsWith('/api') || req.path.startsWith('/inbox') || req.path.startsWith('/socket.io') || req.path.startsWith('/guide') || req.path.startsWith('/open') || req.path.startsWith('/.well-known/')) {
         return next();
       }
       res.sendFile(join(publicPath, 'index.html'));
