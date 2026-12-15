@@ -1,7 +1,42 @@
 import { Controller, Get, Post, Req, Res, Query } from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { WebhookService } from './webhook.service';
 import { getFacebookRecipientChannel } from '../../common/utils/channel-tokens';
+
+/**
+ * Pages that share this Meta app but whose chats belong to another system.
+ * A Meta app has a single Page webhook URL, so events for these pages arrive
+ * here and are relayed as-is. The raw body and Meta's signature header are
+ * passed through untouched, so the receiver can verify the signature itself.
+ */
+const FORWARDED_PAGES: Record<string, string> = {
+  // Chon decor รับตกแต่งภายใน → chon-decor-app chat inbox
+  '1908365006076160': 'https://chon-decor-api-production.up.railway.app/v3/chat/webhooks/facebook/cmxo6qluk0000z11sfv3t8eh1',
+};
+
+function forwardPageEvents(req: RawBodyRequest<Request>, data: any) {
+  if (!req.rawBody) return;
+  const urls = new Set<string>();
+  for (const entry of data.entry || []) {
+    const url = FORWARDED_PAGES[String(entry.id)];
+    if (url) urls.add(url);
+  }
+  for (const url of urls) {
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-hub-signature-256': String(req.headers['x-hub-signature-256'] || ''),
+      },
+      body: new Uint8Array(req.rawBody),
+    })
+      .then((r) => {
+        if (!r.ok) console.warn(`Facebook forward to ${url} returned ${r.status}`);
+      })
+      .catch((e) => console.warn(`Facebook forward to ${url} failed: ${e.message}`));
+  }
+}
 
 @Controller('webhooks/facebook')
 export class FacebookWebhookController {
@@ -23,7 +58,7 @@ export class FacebookWebhookController {
   }
 
   @Post()
-  async handleFacebookWebhook(@Req() req: Request, @Res() res: Response) {
+  async handleFacebookWebhook(@Req() req: RawBodyRequest<Request>, @Res() res: Response) {
     const data = req.body;
 
     if (data.object !== 'page') {
