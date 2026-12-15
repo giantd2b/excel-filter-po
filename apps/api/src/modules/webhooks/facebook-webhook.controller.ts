@@ -65,6 +65,9 @@ export class FacebookWebhookController {
       return res.sendStatus(200);
     }
 
+    // Relay other systems' pages first; never let it delay or break our own handling.
+    forwardPageEvents(req, data);
+
     for (const entry of data.entry) {
       for (const event of entry.messaging || []) {
         if (!event.message) continue;
