@@ -371,7 +371,7 @@ export function CustomerInfoPanel({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white overflow-y-auto">
+    <div className="flex flex-col h-full bg-white overflow-y-auto overflow-x-hidden">
       {/* Profile header */}
       <div className="px-5 py-5 text-center border-b border-slate-100">
         <div className="w-14 h-14 rounded-full overflow-hidden bg-gradient-to-br from-slate-100 to-slate-50 mx-auto ring-[3px] ring-white shadow-md">
@@ -751,7 +751,7 @@ export function CustomerInfoPanel({
 
       {/* Merit bookings (from /booking, attributed via booking link or phone) */}
       <div className="px-4 py-3.5 border-b border-slate-100/80">
-        <div className="flex items-center justify-between mb-2.5">
+        <div className="flex flex-wrap items-center justify-between mb-2.5 gap-x-2 gap-y-1.5">
           <div className="flex items-center gap-1.5">
             <Link2 className="w-3.5 h-3.5 text-violet-500" />
             <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.06em]">
@@ -761,7 +761,7 @@ export function CustomerInfoPanel({
               <span className="text-[9px] text-violet-500 font-semibold ml-1">{bookings.length}</span>
             )}
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 ml-auto">
             <button
               onClick={() => setShowSendMenu(true)}
               className="text-[10px] font-medium text-emerald-600 hover:text-emerald-800"
@@ -888,7 +888,7 @@ export function CustomerInfoPanel({
 
       {/* Quotations (IRIS Quotation) — every document attributed to this chat, plus phone/name matches */}
       <div className="px-4 py-3.5 border-b border-slate-100/80">
-        <div className="flex items-center justify-between mb-2.5 gap-2">
+        <div className="flex flex-wrap items-center justify-between mb-2.5 gap-x-2 gap-y-1.5">
           <div className="flex items-center gap-1.5">
             <FileText className="w-3.5 h-3.5 text-amber-500" />
             <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.06em] whitespace-nowrap">
@@ -898,7 +898,7 @@ export function CustomerInfoPanel({
               <span className="text-[9px] text-amber-500 font-semibold ml-1">{quotations.length}</span>
             )}
           </div>
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 ml-auto">
             <button
               onClick={() => setShowAttachQuote(true)}
               className="text-[10px] font-medium text-slate-500 hover:text-slate-700"
