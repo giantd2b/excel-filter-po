@@ -1,5 +1,6 @@
 import { pkgById } from '../data/packages';
 import type { BookingForm } from './calc';
+import { getVisit } from './visit';
 
 export interface BookingResult {
   code: string;
@@ -96,6 +97,7 @@ export async function submitBooking(f: BookingForm, ref?: string | null): Promis
     floor: f.floor.trim() || undefined,
     note: f.note || undefined,
     ref: ref || undefined,
+    visit: getVisit(),
   };
   const res = await fetch('/api/bookings', {
     method: 'POST',

@@ -10,7 +10,22 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+
+/** Where the visitor came from, captured by the booking page (see booking/src/lib/visit.ts). */
+export class VisitSourceDto {
+  @IsOptional() @IsString() @MaxLength(300) referrer?: string;
+  @IsOptional() @IsString() @MaxLength(120) landing?: string;
+  @IsOptional() @IsString() @MaxLength(80) utmSource?: string;
+  @IsOptional() @IsString() @MaxLength(80) utmMedium?: string;
+  @IsOptional() @IsString() @MaxLength(120) utmCampaign?: string;
+  @IsOptional() @IsString() @MaxLength(120) utmContent?: string;
+  @IsOptional() @IsString() @MaxLength(120) utmTerm?: string;
+  @IsOptional() @IsString() @MaxLength(20) clickId?: string;
+  @IsOptional() @IsString() @MaxLength(40) at?: string;
+}
 
 export class CreateBookingDto {
   @IsString()
@@ -169,4 +184,10 @@ export class CreateBookingDto {
   @IsString()
   @MaxLength(64)
   ref?: string;
+
+  /** Referrer and campaign tags of the visitor's first page load (web attribution). */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => VisitSourceDto)
+  visit?: VisitSourceDto;
 }

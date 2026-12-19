@@ -51,6 +51,8 @@ export interface BookingAlertInput {
   channel?: string | null;
   chatCustomerName?: string | null;
   salesName?: string | null;
+  /** web attribution stored on the row; label = short Thai description of where the visitor came from */
+  visitSource?: unknown;
   quotationDocNo?: string | null;
   quotationPublicUrl?: string | null;
 }
@@ -160,6 +162,8 @@ export function buildNewBookingFlex(b: BookingAlertInput, opts: { crmUrl: string
 
   if (b.phone) rows.push(row('📞 เบอร์', b.phone));
   rows.push(row('💬 ที่มา', sourceLine(b)));
+  const visitLabel = (b.visitSource as { label?: string } | null)?.label;
+  if (visitLabel) rows.push(row('🧭 ต้นทาง', visitLabel));
   rows.push(row('💰 ราคาประเมิน', `${thb(b.estimatedTotal)}${b.wantVat ? ' · ขอใบกำกับภาษี (VAT 7%)' : ''}${b.travelFee ? ` · รวมค่าเดินทาง ${b.travelArea || ''} ${thb(b.travelFee)}` : ''}`));
   if (b.note) rows.push(row('📝 หมายเหตุ', b.note.length > 200 ? `${b.note.slice(0, 200)}…` : b.note));
 

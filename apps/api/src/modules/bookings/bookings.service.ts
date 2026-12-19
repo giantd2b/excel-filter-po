@@ -45,6 +45,7 @@ import { UpdateBookingDto } from './dto/update-booking.dto';
 import { FlowAccountClient } from '../quotations/flowaccount.client';
 import { MessagesService } from '../messages/messages.service';
 import { sendNewBookingAlert } from './booking-alert';
+import { normalizeVisitSource } from './visit-source';
 import { channelLabel } from '../../common/utils/channel-label';
 import { composeQuotationChatMessage } from '../quotations/quotation-chat';
 import { MenuPartChoice, composeMenuChatMessage, menuImageUrls, menuParts, menuPriceLine, packageDetailUrl, storefrontPath } from './menu-assets';
@@ -554,6 +555,7 @@ export class BookingsService {
       data: {
         code,
         ...attribution,
+        visitSource: (normalizeVisitSource(dto.visit) as any) ?? undefined,
         occasion: dto.occasion,
         eventDate: dto.eventDate,
         timeSlot: dto.timeSlot,

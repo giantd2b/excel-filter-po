@@ -732,6 +732,8 @@ export interface MeritBooking {
   channel?: string | null;
   chatCustomerName?: string | null;
   salesName?: string | null;
+  /** web attribution: where the visitor came from (label is ready to show) */
+  visitSource?: { label?: string; referrer?: string; landing?: string; utmSource?: string; utmMedium?: string; utmCampaign?: string } | null;
   customerAddress?: string | null;
   billingName?: string | null;
   taxId?: string | null;

@@ -364,6 +364,14 @@ export default function BookingsPage() {
                         เว็บ · ไม่พบในแชต
                       </span>
                     )}
+                    {b.visitSource?.label && (
+                      <div
+                        className="mt-1 text-[11px] text-slate-500 break-words"
+                        title={[b.visitSource.referrer, b.visitSource.landing, b.visitSource.utmSource, b.visitSource.utmMedium, b.visitSource.utmCampaign].filter(Boolean).join(" · ")}
+                      >
+                        ต้นทาง: {b.visitSource.label}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <span

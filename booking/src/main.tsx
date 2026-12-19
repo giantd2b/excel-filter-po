@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import App from './App';
 import { installA11y } from './lib/a11y';
+import { captureVisit } from './lib/visit';
+
+captureVisit();
 
 installA11y();
 

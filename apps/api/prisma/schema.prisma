@@ -491,6 +491,8 @@ model Booking {
   chatCustomerName String?      @map("chat_customer_name")
   salesId          String?      @map("sales_id")
   salesName        String?      @map("sales_name")
+  // Web attribution: referrer + campaign tags of the visitor's first page load, plus a ready-made label
+  visitSource      Json?        @map("visit_source")
   customer         Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   link             BookingLink? @relation(fields: [linkId], references: [id], onDelete: SetNull)
 
