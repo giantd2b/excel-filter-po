@@ -16,6 +16,10 @@ export interface VisitSourceInput {
 
 const AD_NETWORK: Record<string, string> = { facebook: 'Facebook/Instagram', google: 'Google', tiktok: 'TikTok', line: 'LINE' };
 const PAID = /^(cpc|ppc|paid|paidsocial|paid_social|ads?|display|cpm)$/i;
+// Facebook appends fbclid to every outbound click (organic posts and Messenger links too), so it
+// proves the visit came from Facebook/Instagram but not that it was an ad. Google/TikTok/LINE click
+// ids only exist on ad clicks.
+const AD_ONLY_CLICK = new Set(['google', 'tiktok', 'line']);
 
 function hostOf(url?: string | null): string {
   try {
@@ -56,10 +60,13 @@ export function visitSourceLabel(v?: VisitSourceInput | null): string {
   if (!v || typeof v !== 'object') return '';
   const campaign = v.utmCampaign ? ` · ${v.utmCampaign}` : '';
   if (v.utmSource) {
-    const paid = !!v.clickId || PAID.test(v.utmMedium || '');
+    const paid = AD_ONLY_CLICK.has(v.clickId || '') || PAID.test(v.utmMedium || '');
     return `${paid ? 'โฆษณา ' : ''}${v.utmSource}${v.utmMedium && !paid ? `/${v.utmMedium}` : ''}${campaign}`.slice(0, 120);
   }
-  if (v.clickId) return `โฆษณา ${AD_NETWORK[v.clickId] || v.clickId}${campaign}`.slice(0, 120);
+  if (v.clickId) {
+    const paid = AD_ONLY_CLICK.has(v.clickId) || PAID.test(v.utmMedium || '');
+    return `${paid ? 'โฆษณา ' : ''}${AD_NETWORK[v.clickId] || v.clickId}${campaign}`.slice(0, 120);
+  }
   const ref = referrerLabel(v.referrer);
   if (ref) return `${ref}${campaign}`.slice(0, 120);
   return 'เข้าตรง (ไม่มีข้อมูลต้นทาง)';
