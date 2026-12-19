@@ -12,6 +12,8 @@ export interface VisitSourceInput {
   utmTerm?: string | null;
   clickId?: string | null;
   at?: string | null;
+  /** most recent visit that carried a source, when it is not the first one */
+  last?: VisitSourceInput | null;
 }
 
 const AD_NETWORK: Record<string, string> = { facebook: 'Facebook/Instagram', google: 'Google', tiktok: 'TikTok', line: 'LINE' };
@@ -72,13 +74,30 @@ export function visitSourceLabel(v?: VisitSourceInput | null): string {
   return 'เข้าตรง (ไม่มีข้อมูลต้นทาง)';
 }
 
-/** Trim to the known keys and attach the label, ready to store on the booking row. */
-export function normalizeVisitSource(v?: VisitSourceInput | null): (VisitSourceInput & { label: string }) | null {
-  if (!v || typeof v !== 'object') return null;
+const TOUCH_KEYS = ['referrer', 'landing', 'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm', 'clickId', 'at'] as const;
+
+function pickTouch(v?: VisitSourceInput | null): VisitSourceInput {
   const out: VisitSourceInput = {};
-  for (const k of ['referrer', 'landing', 'utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm', 'clickId', 'at'] as const) {
+  if (!v || typeof v !== 'object') return out;
+  for (const k of TOUCH_KEYS) {
     const val = v[k];
     if (typeof val === 'string' && val.trim()) out[k] = val.trim().slice(0, 300);
   }
-  return { ...out, label: visitSourceLabel(out) };
+  return out;
+}
+
+/**
+ * Trim to the known keys and attach the label, ready to store on the booking row.
+ * The top-level fields are the first visit; `last` is the most recent one that named a source.
+ * The label leads with the last touch (what brought them in to book) and mentions the first when
+ * they differ: "temboon/website · home (ครั้งแรก: ค้นหา Google)".
+ */
+export function normalizeVisitSource(v?: VisitSourceInput | null): (VisitSourceInput & { label: string; firstLabel?: string }) | null {
+  if (!v || typeof v !== 'object') return null;
+  const first = pickTouch(v);
+  const last = pickTouch(v.last);
+  const firstLabel = visitSourceLabel(first);
+  const lastLabel = Object.keys(last).length ? visitSourceLabel(last) : '';
+  if (!lastLabel || lastLabel === firstLabel) return { ...first, label: firstLabel };
+  return { ...first, last, firstLabel, label: `${lastLabel} (ครั้งแรก: ${firstLabel})`.slice(0, 200) };
 }

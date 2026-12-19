@@ -15,7 +15,7 @@ import {
 import { Type } from 'class-transformer';
 
 /** Where the visitor came from, captured by the booking page (see booking/src/lib/visit.ts). */
-export class VisitSourceDto {
+export class VisitTouchDto {
   @IsOptional() @IsString() @MaxLength(300) referrer?: string;
   @IsOptional() @IsString() @MaxLength(120) landing?: string;
   @IsOptional() @IsString() @MaxLength(80) utmSource?: string;
@@ -25,6 +25,14 @@ export class VisitSourceDto {
   @IsOptional() @IsString() @MaxLength(120) utmTerm?: string;
   @IsOptional() @IsString() @MaxLength(20) clickId?: string;
   @IsOptional() @IsString() @MaxLength(40) at?: string;
+}
+
+export class VisitSourceDto extends VisitTouchDto {
+  /** most recent visit that carried a source, when it is not the first one */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => VisitTouchDto)
+  last?: VisitTouchDto;
 }
 
 export class CreateBookingDto {

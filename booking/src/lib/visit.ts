@@ -1,7 +1,8 @@
 /**
  * Where this visitor came from: the page that linked here and the campaign tags on the first URL.
- * Captured once on the first page load and kept for 30 days (first touch), so a customer who
- * arrives from an ad today and books next week is still attributed to the ad.
+ * The first visit is kept for 30 days (first touch), so a customer who arrives from an ad today and
+ * books next week is still attributed to the ad. The most recent visit that carried a source is
+ * kept too (last touch) and sent along when it differs, e.g. first site A, later booked from site B.
  * No personal data: click ids are reduced to which ad network they belong to.
  */
 export interface VisitSource {
@@ -14,19 +15,23 @@ export interface VisitSource {
   utmTerm?: string;
   /** ad network of a click id on the landing URL: facebook | google | tiktok | line */
   clickId?: string;
-  /** ISO time of that first visit */
+  /** ISO time of that visit */
   at?: string;
+  /** most recent visit that carried a source, when it is not the first one */
+  last?: Omit<VisitSource, 'last'>;
 }
 
 const KEY = 'iris_visit_v1';
+const KEY_LAST = 'iris_visit_last_v1';
 const MAX_AGE_MS = 30 * 24 * 3600 * 1000;
 const cut = (s: string | null | undefined, n: number) => (s ? s.slice(0, n) : undefined);
 
 let current: VisitSource | null = null;
+let latest: VisitSource | null = null;
 
-function read(): VisitSource | null {
+function read(key = KEY): VisitSource | null {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const v = JSON.parse(raw) as VisitSource;
     if (!v.at || Date.now() - new Date(v.at).getTime() > MAX_AGE_MS) return null;
@@ -70,8 +75,11 @@ export function captureVisit(): void {
   const saved = read();
   // keep the first touch, unless it told us nothing and this visit does
   current = saved && (hasSignal(saved) || !hasSignal(now)) ? saved : now;
+  // last touch: this visit when it names a source, else the last one that did
+  latest = hasSignal(now) ? now : read(KEY_LAST);
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
+    if (latest) localStorage.setItem(KEY_LAST, JSON.stringify(latest));
   } catch {
     /* storage blocked: keep it in memory for this visit */
   }
@@ -79,5 +87,8 @@ export function captureVisit(): void {
 
 export function getVisit(): VisitSource | undefined {
   if (!current) return undefined;
-  return Object.fromEntries(Object.entries(current).filter(([, v]) => v)) as VisitSource;
+  const clean = (o: VisitSource) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v && k !== 'last')) as VisitSource;
+  const out = clean(current);
+  if (latest && latest.at !== current.at) out.last = clean(latest);
+  return out;
 }
