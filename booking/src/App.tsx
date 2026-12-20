@@ -4,6 +4,7 @@ import { formForPackage, initialForm, type BookingForm } from './lib/calc';
 import { BRAND, SITE, SITE_FAMILY, isSiteLine } from './lib/site';
 import { getBookingLink, type BookingLinkInfo } from './lib/api';
 import { loadPricing } from './lib/pricing';
+import { hasLinkPreset, linkPreset } from './lib/preset';
 import Home from './screens/Home';
 import Detail from './screens/Detail';
 import Wizard from './screens/Wizard';
@@ -129,6 +130,20 @@ export default function App() {
     const id = new URLSearchParams(window.location.search).get('pkg');
     const p = id ? findPkg(id) : undefined;
     if (!p) return;
+    // …&guests=30&monks=9 (a sister site's estimator): the customer already chose — fill the form and
+    // open the wizard instead of the detail page. A ?ref= link wins (sales fixed the preset), and a
+    // reload keeps what the customer has typed since (draft restored above).
+    const q = new URLSearchParams(window.location.search);
+    if (hasLinkPreset(q) && !linkRef) {
+      if (draft.current) return;
+      setPkgId(p.id);
+      if (isSiteLine(p.line)) setHomeLine(p.line);
+      setForm((f) => formForPackage({ ...f, ...linkPreset(q, p) }, p.id));
+      setScreen('book');
+      setWizardStep(0);
+      window.history.replaceState({ screen: 'book', step: 0, pkgId: p.id, depth: 0 } satisfies NavState, '');
+      return;
+    }
     setPkgId(p.id);
     if (isSiteLine(p.line)) setHomeLine(p.line);
     setScreen('detail');
