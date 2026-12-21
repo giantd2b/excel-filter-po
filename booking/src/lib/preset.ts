@@ -47,3 +47,21 @@ export function linkPreset(q: URLSearchParams, pkg: Pkg): Partial<BookingForm> {
   }
   return out;
 }
+
+export type PresetGap = 'food' | 'count' | 'monks';
+
+/**
+ * Parts of a link's selection that are missing or were rejected — the checkout asks the customer to
+ * confirm just these before moving on (a link never skips a choice the booking needs).
+ */
+export function linkPresetGaps(q: URLSearchParams, pkg: Pkg): PresetGap[] {
+  const got = linkPreset(q, pkg);
+  const gaps: PresetGap[] = [];
+  if (pkg.kind === 'full') {
+    if (!got.foodMode) gaps.push('food');
+    const mode = got.foodMode ?? 'buffet';
+    if ((mode === 'table' ? got.tables : got.guests) === undefined) gaps.push('count');
+  }
+  if (pkg.kind !== 'catering' && got.monks === undefined) gaps.push('monks');
+  return gaps;
+}

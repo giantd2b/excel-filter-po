@@ -4,7 +4,9 @@ import { formForPackage, initialForm, type BookingForm } from './lib/calc';
 import { BRAND, SITE, SITE_FAMILY, isSiteLine } from './lib/site';
 import { getBookingLink, type BookingLinkInfo } from './lib/api';
 import { loadPricing } from './lib/pricing';
-import { hasLinkPreset, linkPreset } from './lib/preset';
+import { hasLinkPreset, linkPreset, linkPresetGaps, type PresetGap } from './lib/preset';
+import Checkout, { type CheckoutFlow } from './screens/Checkout';
+import Icon from './components/Icon';
 import Home from './screens/Home';
 import Detail from './screens/Detail';
 import Wizard from './screens/Wizard';
@@ -57,6 +59,16 @@ function saveDraft(f: BookingForm | null) {
   }
 }
 
+/** which checkout navigation the unsent draft was using (3 steps from a sister-site link, 5 from a direct visit) */
+const FLOW_KEY = `booking-flow:${SITE}`;
+function loadFlow(): CheckoutFlow {
+  try {
+    return sessionStorage.getItem(FLOW_KEY) === 'imported' ? 'imported' : 'direct';
+  } catch {
+    return 'direct';
+  }
+}
+
 /** default package when the wizard is entered from a line tab (same picks the wizard's line toggle makes) */
 const PKGS_FIRST: Record<PkgLine, string> = { merit: 'ceremony-prime', buffet: 'buffet-standard', chinese: 'chinese-2300' };
 
@@ -75,6 +87,17 @@ export default function App() {
     document.documentElement.dataset.theme = SITE_FAMILY;
     document.title = BRAND.docTitle;
   }, []);
+  // เติมบุญ checkout: 'imported' = the selection came in the link (3 steps), 'direct' = full 5 steps
+  const [flow, setFlowState] = useState<CheckoutFlow>(() => (draft.current ? loadFlow() : 'direct'));
+  const setFlow = (v: CheckoutFlow) => {
+    setFlowState(v);
+    try {
+      sessionStorage.setItem(FLOW_KEY, v);
+    } catch {
+      /* storage blocked — only a reload forgets the flow */
+    }
+  };
+  const [gaps, setGaps] = useState<PresetGap[]>([]);
   const [saved, setSaved] = useState<SavedBooking | null>(null);
   const [wizardStep, setWizardStep] = useState(() => (draft.current && restored.current?.step) || 0);
   const savedRef = useRef<SavedBooking | null>(null);
@@ -139,6 +162,8 @@ export default function App() {
       setPkgId(p.id);
       if (isSiteLine(p.line)) setHomeLine(p.line);
       setForm((f) => formForPackage({ ...f, ...linkPreset(q, p) }, p.id));
+      setFlow('imported');
+      setGaps(linkPresetGaps(q, p));
       setScreen('book');
       setWizardStep(0);
       window.history.replaceState({ screen: 'book', step: 0, pkgId: p.id, depth: 0 } satisfies NavState, '');
@@ -219,9 +244,13 @@ export default function App() {
   };
 
   const showBar = screen === 'home' || screen === 'detail';
+  const isTb = SITE_FAMILY === 'merit';
+  // the redesigned checkout serves เติมบุญ packages on /booking; anything else keeps the classic wizard
+  const tbCheckout = isTb && pkgById(form.pkg).line === 'merit';
 
   return (
     <div
+      className={isTb ? `shell--tb${screen === 'book' && tbCheckout ? ' shell--wide' : ''}` : undefined}
       style={{
         maxWidth: 480,
         margin: '0 auto',
@@ -247,31 +276,47 @@ export default function App() {
           borderBottom: '1px solid var(--color-divider)',
         }}
       >
-        <div
-          onClick={goHome}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flex: 1, minWidth: 0 }}
-        >
+        {isTb ? (
+          <>
+            <button type="button" className="tb-brand" onClick={goHome} aria-label="เติมบุญ by Iris Termboon — กลับหน้าแรกของหน้าจอง">
+              <img src={`${import.meta.env.BASE_URL}img/temboon-emblem.png`} alt="" />
+              <span style={{ minWidth: 0 }}>
+                <b>เติมบุญ</b>
+                <span>by Iris Termboon</span>
+              </span>
+            </button>
+            <a className="tb-help" href={BRAND.lineUrl} target="_blank" rel="noreferrer" aria-label="สอบถามทีมงานทาง LINE">
+              <Icon name="chat" size={18} />
+              สอบถาม
+            </a>
+          </>
+        ) : (
           <div
-            style={{
-              ...charm,
-              width: 38,
-              height: 38,
-              borderRadius: 999,
-              background: 'var(--color-accent-700)',
-              color: 'var(--color-logo-text)',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 20,
-              flex: 'none',
-            }}
+            onClick={goHome}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flex: 1, minWidth: 0 }}
           >
-            {BRAND.mark}
+            <div
+              style={{
+                ...charm,
+                width: 38,
+                height: 38,
+                borderRadius: 999,
+                background: 'var(--color-accent-700)',
+                color: 'var(--color-logo-text)',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 20,
+                flex: 'none',
+              }}
+            >
+              {BRAND.mark}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ ...charm, fontSize: 19, lineHeight: 1.4, color: 'var(--color-accent-800)' }}>{BRAND.name}</div>
+              <div style={{ fontSize: 11, color: 'var(--color-neutral-600)', letterSpacing: '.02em' }}>{BRAND.tagline}</div>
+            </div>
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ ...charm, fontSize: 19, lineHeight: 1.4, color: 'var(--color-accent-800)' }}>{BRAND.name}</div>
-            <div style={{ fontSize: 11, color: 'var(--color-neutral-600)', letterSpacing: '.02em' }}>{BRAND.tagline}</div>
-          </div>
-        </div>
+        )}
       </div>
 
       {linkInfo && screen !== 'done' && (
@@ -300,6 +345,7 @@ export default function App() {
           onStartBooking={() => {
             // start the wizard on the line the customer was browsing
             if (pkgById(form.pkg).line !== homeLine) setForm(formForPackage(form, PKGS_FIRST[homeLine]));
+            setFlow('direct');
             navigate('book');
           }}
           onOpenPkg={(p: Pkg) => {
@@ -309,6 +355,7 @@ export default function App() {
           onBookPkg={(p: Pkg) => {
             setPkgId(p.id);
             setForm(formForPackage(form, p.id));
+            setFlow('direct');
             navigate('book', 0, p.id);
           }}
         />
@@ -321,6 +368,7 @@ export default function App() {
           onBack={goHome}
           onBook={() => {
             setForm(formForPackage(form, pkgId));
+            setFlow('direct');
             navigate('book');
           }}
         />
@@ -337,7 +385,35 @@ export default function App() {
         />
       )}
 
-      {screen === 'book' && (
+      {screen === 'book' && tbCheckout && (
+        <Checkout
+          form={form}
+          setForm={setForm}
+          flow={flow}
+          gaps={gaps}
+          onGapsCleared={() => setGaps([])}
+          linkRef={linkRef}
+          step={wizardStep}
+          onStep={(n) => navigate('book', n)}
+          onBack={() =>
+            goBack(() => {
+              setWizardStep(Math.max(0, wizardStep - 1));
+              window.scrollTo(0, 0);
+            })
+          }
+          onExit={() =>
+            goBack(() => {
+              const to: Screen = linkInfo?.preset ? 'quick' : 'home';
+              setScreen(to);
+              window.history.replaceState({ screen: to, step: 0, depth: 0 } satisfies NavState, '');
+              window.scrollTo(0, 0);
+            })
+          }
+          onDone={finish}
+        />
+      )}
+
+      {screen === 'book' && !tbCheckout && (
         <Wizard
           form={form}
           setForm={setForm}

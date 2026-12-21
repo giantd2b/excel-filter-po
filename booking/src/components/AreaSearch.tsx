@@ -3,6 +3,7 @@ import { TH_AREAS } from '../data/th-areas';
 import { SERVICE_AREA_TEXT, isServiceProvince, travelAreaLabel, travelFeeFor } from '../data/packages';
 import type { BookingForm } from '../lib/calc';
 import { FieldLabel, inputStyle } from '../ui';
+import Icon from './Icon';
 
 export type AreaScope = 'event' | 'billing';
 
@@ -22,10 +23,15 @@ interface Props {
   label?: string;
   /** show the travel-fee notice for the picked district (venue address, or billing when it doubles as the venue) */
   showTravelFee?: boolean;
+  /** 'compact' = เติมบุญ checkout look: suggestions in the page flow, the picked area as one card with แก้ไข */
+  variant?: 'classic' | 'compact';
+  /** compact: id of the text input (validation focuses it) and its error state */
+  inputId?: string;
+  invalid?: boolean;
 }
 
 /** ตำบล/แขวง search over the service-area dataset + read-only อำเภอ/จังหวัด/รหัส chips. */
-export default function AreaSearch({ form: f, setForm, scope = 'event', label = 'ตำบล / แขวง', showTravelFee = scope === 'event' }: Props) {
+export default function AreaSearch({ form: f, setForm, scope = 'event', label = 'ตำบล / แขวง', showTravelFee = scope === 'event', variant = 'classic', inputId, invalid }: Props) {
   const k = AREA_KEYS[scope];
   const [open, setOpen] = useState(false);
   const q = String(f[k.query] || '').trim();
@@ -49,6 +55,92 @@ export default function AreaSearch({ form: f, setForm, scope = 'event', label = 
       };
     });
   }, [q, f, k]);
+
+  if (variant === 'compact') {
+    const amphoe = String(f[k.amphoe] || '');
+    const province = String(f[k.province] || '');
+    const bkk = province === 'กรุงเทพฯ';
+    const fee = showTravelFee ? travelFeeFor(amphoe) : 0;
+    const clear = () => {
+      setForm({ ...f, [k.query]: '', [k.tambon]: '', [k.amphoe]: '', [k.province]: '', [k.zip]: '' });
+      setOpen(true);
+      setTimeout(() => (inputId ? document.getElementById(inputId)?.focus() : undefined), 0);
+    };
+    return (
+      <div>
+        <label className="tb-label" htmlFor={inputId}>
+          {label}
+        </label>
+        {tambon ? (
+          <div className="tb-place">
+            <Icon name="pin" size={18} />
+            <div style={{ flex: 1 }}>
+              <b>{(bkk ? 'แขวง' : 'ต.') + tambon}</b>
+              <span>
+                {(bkk ? amphoe : 'อ.' + amphoe) + ' · จ.' + province + ' · ' + String(f[k.zip] || '')}
+              </span>
+            </div>
+            <button type="button" className="tb-link" onClick={clear}>
+              แก้ไข
+            </button>
+          </div>
+        ) : (
+          <>
+            <input
+              id={inputId}
+              className="tb-input"
+              type="text"
+              autoComplete="off"
+              enterKeyHint="search"
+              placeholder="พิมพ์ชื่อตำบลหรือแขวง"
+              aria-invalid={invalid || undefined}
+              aria-describedby={inputId ? `${inputId}-help` : undefined}
+              value={String(f[k.query] || '')}
+              onChange={(e) => {
+                setForm({ ...f, [k.query]: e.target.value, [k.tambon]: '', [k.amphoe]: '', [k.province]: '', [k.zip]: '' });
+                setOpen(true);
+              }}
+              onFocus={(e) => {
+                setOpen(true);
+                // keep the field and its suggestions above the on-screen keyboard
+                const el = e.currentTarget;
+                setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 250);
+              }}
+              style={{ scrollMarginTop: 84 }}
+            />
+            {open && suggestions.length > 0 && (
+              <div className="tb-suggest" role="group" aria-label="ตำบลที่ตรงกับคำค้น">
+                {suggestions.map((sg) => (
+                  <button type="button" key={sg.key} onClick={sg.pick}>
+                    {sg.main}
+                    <small>{sg.sub}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div id={inputId ? `${inputId}-help` : undefined} className="tb-hint">
+              {q && suggestions.length > 0 ? 'แตะเลือกตำบลจากรายการ ระบบจะเติมอำเภอ จังหวัด และรหัสไปรษณีย์ให้' : 'พิมพ์ชื่อตำบลแล้วเลือกจากรายการ'}
+            </div>
+            {q.length >= 2 && suggestions.length === 0 && (
+              <div className="tb-note tb-note--err" role="status" style={{ marginTop: 8 }}>
+                ไม่พบตำบล "{q}" ในพื้นที่บริการ — เรารับจัดงานใน{SERVICE_AREA_TEXT} ลองพิมพ์เฉพาะชื่อตำบลหรือแขวงอีกครั้ง หรือสอบถามทีมงานทาง LINE
+              </div>
+            )}
+          </>
+        )}
+        {!!tambon && showTravelFee && !isServiceProvince(province) && (
+          <div className="tb-note tb-note--err" role="status" style={{ marginTop: 8 }}>
+            สถานที่จัดงานอยู่นอกพื้นที่บริการ (เรารับจัดงานใน{SERVICE_AREA_TEXT}) กรุณาติดต่อทีมงานก่อนจอง
+          </div>
+        )}
+        {!!tambon && fee > 0 && (
+          <div className="tb-note tb-note--warn" role="status" style={{ marginTop: 8 }}>
+            สถานที่จัดงานใน{travelAreaLabel(amphoe, province)} มีค่าเดินทางเพิ่ม <b>{fee.toLocaleString('th-TH')} บาท</b> (รวมอยู่ในราคาประเมินแล้ว)
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <>

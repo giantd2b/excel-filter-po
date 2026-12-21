@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-export const charm: CSSProperties = { fontFamily: "'Charm', serif", fontWeight: 700 };
+/** display face of the storefront: Charm on IRIS Catering, Noto Serif Thai on เติมบุญ (set per theme in styles.css) */
+export const charm: CSSProperties = { fontFamily: 'var(--font-display)', fontWeight: 'var(--font-display-weight)' as unknown as number };
 
 export function chipStyle(sel: boolean): CSSProperties {
   return {
